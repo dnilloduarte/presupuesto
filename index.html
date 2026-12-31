@@ -297,13 +297,13 @@ a.btn{display:block;text-align:center;text-decoration:none;color:inherit;margin-
       </div>
     </details>
 
-    <details data-t="copias seguridad siguiente entrega"><summary><span class="t">Copias de seguridad</span></summary><div class="at"><p>Llegan en la siguiente entrega. Por ahora, tus datos se guardan en este teléfono.</p></div></details>
+    <details data-t="copias seguridad copia archivo restaurar"><summary><span class="t">Copias de seguridad</span></summary><div class="at"><p>Hay copias dentro de la app (en este teléfono) y copias en archivo .json que puedes guardar en Google Drive.</p></div></details>
 
     <details data-t="excel csv json exportar crear excel descargar archivo restaurar desde archivo otras opciones">
       <summary><span class="t">Excel y otras opciones</span></summary>
       <div class="at">
         <ul>
-          <li><b>Crear Excel:</b> arma un Excel con portada, inicio, una hoja por mes y el resumen anual, y lo guarda en tu teléfono (los últimos 10). Después sale el botón para descargarlo.</li>
+          <li><b>Crear Excel:</b> arma un Excel con portada, inicio, una hoja por mes y el resumen anual, y lo descarga a Descargas, con la fecha en el nombre. Después sale el botón para abrirlo.</li>
           <li><b>Copia en un archivo (.json):</b> baja una copia completa de la app.</li>
           <li><b>Restaurar desde un archivo (.json):</b> reemplaza todos los datos por los de ese archivo (te pide confirmar).</li>
           <li><b>Exportar movimientos (.csv):</b> la lista de movimientos para abrirla en otra aplicación.</li>
@@ -625,8 +625,9 @@ async function presImportarArchivo(input) {
 }
 
 /* ---- enrutador: la página llama a las mismas rutas ---- */
-const PROXIMA_ENTREGA = 'Esta función llega en la siguiente entrega.';
+const PROXIMA_ENTREGA = 'Esta función no está disponible en la versión web.';
 async function api(url, opt) {
+  copiaAutoP();
   const metodo = (opt && opt.method) || 'GET';
   let body = {};
   if (opt && typeof opt.body === 'string') { try { body = JSON.parse(opt.body) || {}; } catch (e) { body = {}; } }
@@ -652,6 +653,10 @@ async function api(url, opt) {
     descargarArchivoP(blob, nombre);
     return { ok: true, nombre, carpeta: 'Descargas' };
   }
+  if (metodo === 'POST' && ruta === '/api/copia') { const nombre = crearCopiaP('manual'); return { ok: true, nombre, carpeta: 'la lista de copias de esta app' }; }
+  if (metodo === 'GET' && ruta === '/api/copias') return copiasListaP();
+  if (metodo === 'POST' && ruta === '/api/restaurar_copia') return restaurarCopiaP(body.tipo, body.nombre);
+  if (metodo === 'POST' && ruta === '/api/restaurar') return restaurarArchivoP(opt.body);
   throw new Error(PROXIMA_ENTREGA);
 }
 /* ===BLOQUE_LOCAL_FIN=== */
@@ -1066,6 +1071,124 @@ function construirExcelP(d) {
   return zipP(files);
 }
 /* ===EXCEL_FIN=== */
+/* ===COPIAS_INICIO=== */
+/* Copias de seguridad y restauración (copia de copia_auto, copia_manual, restaurar_copia, respaldo, restaurar, exportar.csv). */
+const LS_COPIAS = 'pres_copias_v1';
+const LS_AUTO_P = 'pres_copia_auto_dia';
+const LIM_COPIAS_P = { manual: 10, auto: 7, previa: 5 };
+const etiquetaCopiaP = r => ({ manual: 'manual', previa: 'antes de restaurar', auto: 'automática' })[r] || r;
+function copiasLeerP() {
+  try { const x = JSON.parse(localStorage.getItem(LS_COPIAS) || '[]'); return Array.isArray(x) ? x : []; }
+  catch (e) { return []; }
+}
+function copiasGuardarP(lista) {
+  try { localStorage.setItem(LS_COPIAS, JSON.stringify(lista)); }
+  catch (e) { throw new Error('No hay espacio en el navegador para guardar la copia'); }
+}
+function fechaHoyP() { const h = new Date(); return `${h.getFullYear()}-${pad2p(h.getMonth() + 1)}-${pad2p(h.getDate())}`; }
+/* Crea una copia dentro de la app: 'manual', 'auto' (una vez al día) o 'previa' (antes de restaurar) */
+function crearCopiaP(prefijo) {
+  const ahora = new Date();
+  const fecha = fechaHoyP();
+  const hm = pad2p(ahora.getHours()) + pad2p(ahora.getMinutes());
+  const nombre = prefijo === 'auto' ? 'Auto_' + fecha
+               : (prefijo === 'previa' ? 'Previa_' + fecha + '_' + hm : 'Manual_' + fecha + '_' + hm);
+  const d = presCargar();
+  const datos = { secciones: d.secciones, conceptos: d.conceptos, movimientos: d.movimientos, ajustes: d.ajustes };
+  let lista = copiasLeerP();
+  if (prefijo === 'auto' && lista.some(c => c.nombre === nombre)) return nombre;
+  lista = lista.filter(c => c.nombre !== nombre);
+  const rotulo = prefijo;
+  lista.push({ tipo: prefijo === 'auto' ? 'auto' : 'manual', rotulo, nombre, fecha: ahora.toLocaleDateString('es-ES') + ' ' + ahora.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+               ts: ahora.getTime(), kb: Math.max(1, Math.round(JSON.stringify(datos).length / 1024)), datos });
+  for (const k of Object.keys(LIM_COPIAS_P)) {
+    const grupo = lista.filter(c => c.rotulo === k).sort((a, b) => b.ts - a.ts);
+    const sobran = grupo.slice(LIM_COPIAS_P[k]);
+    lista = lista.filter(c => !sobran.includes(c));
+  }
+  copiasGuardarP(lista);
+  return nombre;
+}
+/* Una copia automática por día, la primera vez que se usa la app ese día */
+function copiaAutoP() {
+  const hoy = fechaHoyP();
+  if (localStorage.getItem(LS_AUTO_P) === hoy) return;
+  localStorage.setItem(LS_AUTO_P, hoy);
+  try { if (presCargar().secciones.length) crearCopiaP('auto'); } catch (e) { /* nunca debe impedir usar la app */ }
+}
+function copiasListaP() {
+  const bd = copiasLeerP().sort((a, b) => b.ts - a.ts)
+    .map(c => ({ tipo: c.tipo, etiqueta: etiquetaCopiaP(c.rotulo), nombre: c.nombre, fecha: c.fecha, kb: c.kb, ts: c.ts }));
+  return { bd, excel: [] };
+}
+/* Reemplaza los datos por los de una copia (mismo formato que las tablas del servidor) */
+function aplicarDatosP(datos) {
+  const d = presCargar();
+  const clon = x => JSON.parse(JSON.stringify(x));
+  d.secciones = clon(datos.secciones);
+  d.conceptos = clon(datos.conceptos);
+  d.movimientos = clon(datos.movimientos);
+  d.ajustes = Object.assign({}, datos.ajustes);
+  let max = 0;
+  for (const x of [...d.secciones, ...d.conceptos, ...d.movimientos]) max = Math.max(max, Number(x.id) || 0);
+  d.seq = Math.max(d.seq || 0, max);
+  presGuardar(d);
+}
+function restaurarCopiaP(tipo, nombre) {
+  if (tipo !== 'manual' && tipo !== 'auto') throw new Error('Copia inválida');
+  const c = copiasLeerP().find(x => x.nombre === nombre && x.tipo === tipo);
+  if (!c) throw new Error('No encuentro esa copia');
+  if (!c.datos || !Array.isArray(c.datos.secciones) || !Array.isArray(c.datos.movimientos) || !Array.isArray(c.datos.conceptos))
+    throw new Error('Esa copia está dañada; no se cambió nada');
+  crearCopiaP('previa');
+  aplicarDatosP(c.datos);
+  return { ok: true };
+}
+/* Archivo .json: el mismo formato de tablas que descarga el servidor, o el de importar la primera vez */
+function restaurarArchivoP(texto) {
+  let datos;
+  try { datos = JSON.parse(texto); } catch (e) { throw new Error('Ese archivo no es un respaldo válido'); }
+  const esTabla = datos && typeof datos === 'object' && Array.isArray(datos.secciones) && Array.isArray(datos.conceptos)
+    && Array.isArray(datos.movimientos) && Array.isArray(datos.ajustes);
+  if (esTabla) {
+    const aj = {};
+    for (const r of datos.ajustes) if (r && r.clave !== undefined) aj[r.clave] = String(r.valor);
+    aplicarDatosP({ secciones: datos.secciones, conceptos: datos.conceptos, movimientos: datos.movimientos, ajustes: aj });
+    return { ok: true };
+  }
+  if (datos && typeof datos === 'object' && Array.isArray(datos.secciones)) { presImportarDatos(datos); return { ok: true }; }
+  throw new Error('Ese archivo no es un respaldo válido');
+}
+function respaldoArchivoP() {
+  const d = presCargar();
+  const h = new Date();
+  const nombre = `Presupuesto_respaldo_${h.getFullYear()}${pad2p(h.getMonth() + 1)}${pad2p(h.getDate())}_${pad2p(h.getHours())}${pad2p(h.getMinutes())}.json`;
+  const datos = { secciones: d.secciones, conceptos: d.conceptos, movimientos: d.movimientos,
+                  ajustes: Object.keys(d.ajustes).map(k => ({ clave: k, valor: String(d.ajustes[k]) })) };
+  descargarArchivoP(new Blob([JSON.stringify(datos)], { type: 'application/json' }), nombre);
+  return nombre;
+}
+function exportarCSVP() {
+  const d = presCargar();
+  const sec = {}, con = {};
+  d.secciones.forEach(s => { sec[s.id] = s; });
+  d.conceptos.forEach(c => { con[c.id] = c; });
+  const filas = d.movimientos.slice().sort((a, b) => {
+    const sa = sec[con[a.concepto_id].seccion_id], sb = sec[con[b.concepto_id].seccion_id];
+    return (a.mes - b.mes) || (sa.orden - sb.orden) || (con[a.concepto_id].orden - con[b.concepto_id].orden) || (a.id - b.id);
+  });
+  const campo = v => { const s = String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const numCsv = x => (Number.isInteger(x) ? x.toFixed(1) : String(x));
+  const lineas = [['Mes', 'Sección', 'Concepto', 'Importe (CUP)', 'Nota', 'Fecha'].join(',')];
+  for (const m of filas) {
+    const c = con[m.concepto_id], s = sec[c.seccion_id];
+    lineas.push([MESES_P[m.mes - 1], s.nombre, c.nombre, numCsv(m.importe), m.nota || '', m.fecha || ''].map(campo).join(','));
+  }
+  descargarArchivoP(new Blob(['\ufeff' + lineas.join('\r\n') + '\r\n'], { type: 'text/csv' }), 'Presupuesto_movimientos.csv');
+  return 'Presupuesto_movimientos.csv';
+}
+/* ===COPIAS_FIN=== */
+
 
 
 const send=(url,method,body)=>api(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -1201,18 +1324,18 @@ function vAjustes(){
     <button class="btn" id="aVerCopias" style="width:100%;margin-top:8px">Restaurar una copia</button>
     <div id="aLista"></div>
   </div></div>
-  <p class="nota">La copia se guarda en tu teléfono (llega en la siguiente entrega). Al restaurar, antes se guarda lo q tienes ahora.</p>
+  <p class="nota">Las copias se guardan dentro de la app, en este teléfono (las últimas 10 manuales y 7 automáticas). Para tenerlas fuera del teléfono, usa <b>Copia en un archivo (.json)</b>. Al restaurar, antes se guarda lo que tienes ahora.</p>
   <h2>Excel</h2>
   <div class="card ajus"><div class="pad">
     <button class="btn p" id="aExcel" style="width:100%">Crear Excel</button>
     <div id="aExcelRes"></div>
   </div></div>
-  <p class="nota">El Excel (portada, un mes por hoja y resumen anual) se guarda en tu teléfono.</p>
+  <p class="nota">El Excel (portada, un mes por hoja y resumen anual) se descarga a Descargas, con la fecha en el nombre.</p>
   <h2>Otras opciones</h2>
   <div class="card ajus"><div class="pad">
-    <button class="btn" style="margin-top:0" onclick="alert('Llega en la siguiente entrega')">Copia en un archivo (.json)</button>
+    <button class="btn" style="margin-top:0" onclick="respaldoArchivoP()">Copia en un archivo (.json)</button>
     <label class="btn" style="display:block;text-align:center;margin-top:8px;color:var(--tx);font-size:16px">Restaurar desde un archivo (.json)<input id="aRest" type="file" accept=".json,application/json" hidden></label>
-    <button class="btn" onclick="alert('Llega en la siguiente entrega')">Exportar movimientos (.csv)</button>
+    <button class="btn" onclick="exportarCSVP()">Exportar movimientos (.csv)</button>
   </div></div>`;
 }
 
