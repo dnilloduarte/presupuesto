@@ -335,6 +335,7 @@ const LS_PRES = 'pres_bd_v1';
 const MESES_P = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const NOTA_INICIO_P = "Dinero al empezar el mes";
 const pad2p = n => String(n).padStart(2, '0');
+const p2p = pad2p;
 /* Redondeo igual que Python: a 2 decimales, mitad al par */
 function pyRound(x, n = 2) {
   const f = Math.pow(10, n), m = x * f;
@@ -644,9 +645,427 @@ async function api(url, opt) {
   if ((metodo === 'PUT' || metodo === 'DELETE') && ruta.startsWith('/api/mov/')) return apiMovCambiarP(d, Number(ruta.slice(9)), metodo, body);
   if (metodo === 'POST' && ruta === '/api/concepto') return apiConceptoNuevoP(d, body);
   if (metodo === 'PUT' && ruta === '/api/ajustes') return apiAjustesP(d, body);
+  if (metodo === 'POST' && ruta === '/api/excel') {
+    const blob = construirExcelP(d);
+    const ahora = new Date();
+    const nombre = 'Presupuesto_' + ahora.getFullYear() + '-' + p2p(ahora.getMonth() + 1) + '-' + p2p(ahora.getDate()) + '_' + p2p(ahora.getHours()) + p2p(ahora.getMinutes()) + '.xlsx';
+    descargarArchivoP(blob, nombre);
+    return { ok: true, nombre, carpeta: 'Descargas' };
+  }
   throw new Error(PROXIMA_ENTREGA);
 }
 /* ===BLOQUE_LOCAL_FIN=== */
+/* ===EXCEL_INICIO=== */
+/* Excel en el navegador: misma estructura y fórmulas que construir_excel() de Pydroid. */
+function descargarArchivoP(blob, nombre) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = nombre;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+/* %g de Python */
+const pyG = x => (x === 0 ? '0' : String(Number(Number(x).toPrecision(6))));
+const milesP = x => String(Math.round(x)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+const nP = x => { let s = Math.abs(x).toFixed(2); s = s.replace(/0+$/, '').replace(/\.$/, ''); return s; };
+function sumaP(imps) {
+  let f = '=' + (imps[0] < 0 ? '-' : '') + nP(imps[0]);
+  for (const x of imps.slice(1)) f += (x < 0 ? '-' : '+') + nP(x);
+  return f;
+}
+/* Estilos */
+const NUM_P = '#,##0.00;-#,##0.00;"-"';
+const PCT_P = '0.0%;-0.0%;;@';
+const ESTL = (o) => Object.assign({ sz: 10, b: false, c: '000000', fill: null, nf: null, h: null, v: 'center', wrap: false, bb: false }, o);
+const SIZ = (sz, b, c) => ({ sz, b, c });
+function filasMesX(secs, aj, mv) {
+  const F = [];
+  const add = k => { k.r = F.length + 3; F.push(k); return k.r; };
+  const blank = () => add({ kind: 'blank' });
+  const valor = c => {
+    const movs = mv[c.id] || [];
+    if (!movs.length) return [null, ''];
+    const imps = movs.map(m => pyRound(m.importe));
+    const notas = movs.filter(m => m.nota);
+    if (movs.length === 1) return [imps[0], movs[0].nota || ''];
+    const txt = notas.map(m => nP(m.importe) + ' ' + m.nota).join('; ');
+    return [sumaP(imps), txt];
+  };
+  const K = {};
+  add({ kind: 'band', label: 'INGRESOS', color: '375623' });
+  const ing = {};
+  for (const s of secs) if (s.tipo === 'ingreso') for (const c of s.conceptos) {
+    const [v, nota] = valor(c);
+    ing[c.nombre] = add({ kind: 'item', label: c.nombre, v, nota });
+  }
+  const vals = Object.values(ing);
+  K.bruto = add({ kind: 'sub', label: 'TOTAL INGRESOS BRUTOS', f: `=SUM(B${Math.min(...vals)}:B${Math.max(...vals)})`, fill: 'E2EFDA', tcolor: '375623' });
+  blank();
+  add({ kind: 'band', label: 'DEDUCCIONES / IMPUESTOS', color: '595959' });
+  const sal = ing['Salario'], atr = ing['Salario atrasado'];
+  const p = [sal ? 'B' + sal : null, atr ? 'B' + atr : null].filter(x => x);
+  const sumaSal = p.length ? p.join('+') : '0';
+  const umb = pyG(aj.umbral);
+  const t3 = p.length ? p.map(x => `MAX(0,${x}-${umb})`).join('+') : '0';
+  const pb = `=IF($B$${K.bruto}>0,B{r}/$B$${K.bruto},0)`;
+  const d1 = add({ kind: 'calc', label: `Impuesto ${pyG(aj.tasa5 * 100)}%`, f: `=ROUND((${sumaSal})*${pyG(aj.tasa5)},2)`, pct: pb, nota: `${pyG(aj.tasa5 * 100)}% del salario` });
+  add({ kind: 'calc', label: `Impuesto ${pyG(aj.tasa3 * 100)}%`, f: `=ROUND((${t3})*${pyG(aj.tasa3)},2)`, pct: pb,
+        nota: `${pyG(aj.tasa3 * 100)}% sobre lo que pase de ${milesP(aj.umbral)} (por cada salario)` });
+  let d2 = d1 + 1;
+  for (const s of secs) if (s.tipo === 'retencion') for (const c of s.conceptos) {
+    const [v, nota] = valor(c);
+    d2 = add({ kind: 'item', label: c.nombre, v, nota, pct: pb });
+  }
+  K.ded = add({ kind: 'sub', label: 'TOTAL DEDUCCIONES', f: `=SUM(B${d1}:B${d2})`, fill: 'E8E8E8', tcolor: '404040', pct: pb });
+  K.saln = add({ kind: 'calc', label: 'Salario después de impuestos', f: `=${sumaSal}-B${K.ded}`, nota: 'Salario + salario atrasado − total deducciones' });
+  const otros = Object.keys(ing).filter(n => n !== 'Salario' && n !== 'Salario atrasado').map(n => '+B' + ing[n]).join('');
+  K.tin = add({ kind: 'calc', label: 'TOTAL INGRESOS NETOS', f: `=B${K.saln}${otros}`, nota: 'Salario neto + Universidad + Censo + Vacaciones + Otros + Utilidades' });
+  K.neto = add({ kind: 'big', label: 'INGRESO NETO DISPONIBLE', f: `=B${K.tin}`, color: '375623' });
+  blank();
+  const pn = `=IF($B$${K.neto}>0,B{r}/$B$${K.neto},0)`;
+  const colores = { 'Servicios': ['2E75B6', 'DEEAF1'], 'Alimentos': ['843C0C', 'FBE5D6'], 'Otros gastos': ['4B2D83', 'EDE7F6'] };
+  const subs = [];
+  for (const s of secs) {
+    if (s.tipo !== 'gasto') continue;
+    const [col, claro] = colores[s.grupo] || ['1F4E79', 'DEEAF1'];
+    const etiqueta = s.grupo === 'Servicios' ? s.nombre.toUpperCase() : `${s.grupo.toUpperCase()} · ${s.nombre.toUpperCase()}`;
+    const r0 = add({ kind: 'band', label: etiqueta, color: col });
+    let r1 = r0;
+    for (const c of s.conceptos) {
+      const [v, nota] = valor(c);
+      r1 = add({ kind: 'item', label: c.nombre, v, nota, pct: pn });
+    }
+    const rs = add({ kind: 'sub', label: 'SUBTOTAL', f: `=SUM(B${r0}:B${r1})`, fill: claro, tcolor: col, pct: pn });
+    subs.push([etiqueta, rs]);
+    blank();
+  }
+  add({ kind: 'band', label: 'RESUMEN DEL MES', color: '1F4E79' });
+  add({ kind: 'res', label: 'Ingreso Bruto', f: `=B${K.bruto}` });
+  add({ kind: 'res', label: 'Total Deducciones', f: `=B${K.ded}` });
+  add({ kind: 'res', label: 'Ingreso Neto', f: `=B${K.neto}` });
+  for (const [et, rs] of subs) add({ kind: 'res', label: et, f: `=B${rs}` });
+  K.gastos = add({ kind: 'big', label: 'TOTAL GASTOS DEL MES', f: '=' + (subs.map(([, rs]) => 'B' + rs).join('+') || '0'), color: 'C00000' });
+  K.balance = add({ kind: 'big', label: 'BALANCE DEL MES', f: `=B${K.neto}-B${K.gastos}`, color: '70AD47' });
+  return { F, K };
+}
+
+/* ---- escritor de .xlsx con estilos, combinaciones, enlaces y paneles ---- */
+class XSheet {
+  constructor(name) { this.name = name; this.cells = new Map(); this.merges = []; this.widths = {}; this.heights = {};
+    this.freeze = null; this.grid = true; this.landscape = false; this.links = []; }
+  set(r, c, v, st) {
+    if (v == null && !st) return;
+    this.cells.set(r + ',' + c, { r, c, v, st: st || null });
+  }
+  xml(reg) {
+    const rows = new Map();
+    for (const cell of this.cells.values()) { if (!rows.has(cell.r)) rows.set(cell.r, []); rows.get(cell.r).push(cell); }
+    const x = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+      'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'];
+    x.push('<sheetViews><sheetView ' + (this.grid ? '' : 'showGridLines="0" ') + 'workbookViewId="0">');
+    if (this.freeze) {
+      const m = /^([A-Z]+)(\d+)$/.exec(this.freeze);
+      const col = m[1].split('').reduce((a, ch) => a * 26 + (ch.charCodeAt(0) - 64), 0);
+      const xs = col - 1, ys = Number(m[2]) - 1;
+      const pane = xs && ys ? 'bottomRight' : (ys ? 'bottomLeft' : 'topRight');
+      x.push('<pane' + (xs ? ` xSplit="${xs}"` : '') + (ys ? ` ySplit="${ys}"` : '') +
+             ` topLeftCell="${this.freeze}" activePane="${pane}" state="frozen"/>`);
+    }
+    x.push('</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>');
+    const wk = Object.keys(this.widths).map(Number).sort((a, b) => a - b);
+    if (wk.length) { x.push('<cols>'); wk.forEach(c => x.push(`<col min="${c}" max="${c}" width="${this.widths[c]}" customWidth="1"/>`)); x.push('</cols>'); }
+    x.push('<sheetData>');
+    [...new Set([...rows.keys(), ...Object.keys(this.heights).map(Number)])].sort((a, b) => a - b).forEach(r => {
+      const alto = this.heights[r] ? ` ht="${this.heights[r]}" customHeight="1"` : '';
+      x.push(`<row r="${r}"${alto}>`);
+      (rows.get(r) || []).sort((a, b) => a.c - b.c).forEach(({ c, v, st }) => {
+        const ref = colLetterP(c) + r;
+        const sa = st ? ` s="${reg.xf(st)}"` : '';
+        if (v == null) x.push(`<c r="${ref}"${sa}/>`);
+        else if (typeof v === 'object' && v.f !== undefined) x.push(`<c r="${ref}"${sa}><f>${xmlEscP(v.f.startsWith('=') ? v.f.slice(1) : v.f)}</f></c>`);
+        else if (typeof v === 'number') x.push(`<c r="${ref}"${sa}><v>${v}</v></c>`);
+        else x.push(`<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${xmlEscP(v)}</t></is></c>`);
+      });
+      x.push('</row>');
+    });
+    x.push('</sheetData>');
+    if (this.merges.length) { x.push(`<mergeCells count="${this.merges.length}">`); this.merges.forEach(m => x.push(`<mergeCell ref="${m}"/>`)); x.push('</mergeCells>'); }
+    if (this.links.length) { x.push('<hyperlinks>'); this.links.forEach(l => x.push(`<hyperlink ref="${l.ref}" location="${xmlAttrP(l.loc)}" display="${xmlAttrP(l.display)}"/>`)); x.push('</hyperlinks>'); }
+    x.push('<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>');
+    x.push(`<pageSetup orientation="${this.landscape ? 'landscape' : 'portrait'}" fitToWidth="1" fitToHeight="0"/>`);
+    x.push('</worksheet>');
+    return x.join('');
+  }
+}
+function colLetterP(n) { let s = ''; while (n) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+function xmlEscP(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ''); }
+function xmlAttrP(s) { return xmlEscP(s).replace(/"/g, '&quot;'); }
+function registroEstilos() {
+  const reg = { fonts: [], fills: [], nfs: [], xfs: [], map: new Map() };
+  const idx = (arr, k) => { let i = arr.indexOf(k); if (i < 0) { arr.push(k); i = arr.length - 1; } return i; };
+  reg.fontId = st => idx(reg.fonts, st.sz + '|' + st.b + '|' + st.c);
+  reg.fillId = st => (st.fill ? 2 + idx(reg.fills, st.fill) : 0);
+  reg.nfId = st => (st.nf ? 164 + idx(reg.nfs, st.nf) : 0);
+  reg.xf = st => {
+    const key = JSON.stringify(st);
+    if (reg.map.has(key)) return reg.map.get(key);
+    const e = { font: reg.fontId(st), fill: reg.fillId(st), nf: reg.nfId(st), bb: st.bb ? 1 : 0,
+                h: st.h, v: st.v, wrap: st.wrap };
+    reg.xfs.push(e);
+    reg.map.set(key, reg.xfs.length);
+    return reg.xfs.length;
+  };
+  return reg;
+}
+function xlsxXmlBase(reg, sheets, anio) {
+  const fontsXml = '<fonts count="' + (reg.fonts.length + 1) + '"><font><sz val="11"/><name val="Calibri"/></font>' +
+    reg.fonts.map(f => { const [sz, b, c] = f.split('|'); return '<font>' + (b === 'true' ? '<b/>' : '') +
+      `<sz val="${sz}"/><color rgb="FF${c}"/><name val="Arial"/></font>`; }).join('') + '</fonts>';
+  const fillsXml = '<fills count="' + (reg.fills.length + 2) + '"><fill><patternFill patternType="none"/></fill>' +
+    '<fill><patternFill patternType="gray125"/></fill>' +
+    reg.fills.map(c => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor indexed="64"/></patternFill></fill>`).join('') + '</fills>';
+  const bordersXml = '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+    '<border><left/><right/><top/><bottom style="thin"><color rgb="FFD9D9D9"/></bottom><diagonal/></border></borders>';
+  const nfsXml = reg.nfs.length ? `<numFmts count="${reg.nfs.length}">` +
+    reg.nfs.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${xmlAttrP(f)}"/>`).join('') + '</numFmts>' : '';
+  const xfsXml = '<cellXfs count="' + (reg.xfs.length + 1) + '"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    reg.xfs.map(e => `<xf numFmtId="${e.nf}" fontId="${e.font + 1}" fillId="${e.fill}" borderId="${e.bb}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">` +
+      `<alignment${e.h ? ` horizontal="${e.h}"` : ''} vertical="${e.v}"${e.wrap ? ' wrapText="1"' : ''}/></xf>`).join('') + '</cellXfs>';
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + nfsXml + fontsXml + fillsXml + bordersXml +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' + xfsXml +
+    '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+}
+function xlsxArchivos(sheets, reg) {
+  const sheetXml = sheets.map(s => s.xml(reg));
+  const styles = xlsxXmlBase(reg, sheets);
+  const n = sheets.length;
+  let ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>';
+  for (let i = 1; i <= n; i++) ct += `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
+  ct += '</Types>';
+  const rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+  let wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>';
+  let wbr = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  sheets.forEach((s, i) => {
+    const k = i + 1;
+    wb += `<sheet name="${xmlAttrP(s.name)}" sheetId="${k}" r:id="rId${k}"/>`;
+    wbr += `<Relationship Id="rId${k}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${k}.xml"/>`;
+  });
+  wb += '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+  wbr += `<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+  const files = [{ name: '[Content_Types].xml', data: ct }, { name: '_rels/.rels', data: rels },
+                 { name: 'xl/workbook.xml', data: wb }, { name: 'xl/_rels/workbook.xml.rels', data: wbr },
+                 { name: 'xl/styles.xml', data: styles }];
+  sheetXml.forEach((x, i) => files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: x }));
+  return files;
+}
+const CRCP = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+function crcP(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRCP[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipP(files) {
+  const enc = new TextEncoder(), u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  const parts = [], central = []; let offset = 0;
+  for (const f of files) {
+    const nameB = enc.encode(f.name), data = enc.encode(f.data), crc = crcP(data), size = data.length;
+    const local = new Uint8Array([...u32(0x04034b50), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(nameB.length), ...u16(0)]);
+    parts.push(local, nameB, data);
+    central.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(size), ...u32(size), ...u16(nameB.length), ...u16(0), ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nameB);
+    offset += local.length + nameB.length + size;
+  }
+  let cen = 0; central.forEach(c => { cen += c.length; });
+  const eocd = new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(files.length), ...u16(files.length), ...u32(cen), ...u32(offset), ...u16(0)]);
+  return new Blob([...parts, ...central, eocd], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+/* ---- construir el libro (copia de construir_excel) ---- */
+function construirExcelP(d) {
+  const secs = estructuraP(d), aj = ajustesP(d), anio = aj.anio;
+  const mvPor = {};
+  for (const m of [...d.movimientos].sort((a, b) => a.mes - b.mes || a.id - b.id)) {
+    ((mvPor[m.mes] = mvPor[m.mes] || {})[m.concepto_id] = mvPor[m.mes][m.concepto_id] || []).push({ importe: m.importe, nota: m.nota });
+  }
+  const k = Math.max(0, Math.min(12, aj.meses_cerrados));
+  const reg = registroEstilos();
+  const F_ = c => c;
+  const fnt = (sz = 10, b = false, c = '000000') => ({ sz, b, c });
+  const izq = { h: 'left', v: 'center' }, der = { h: 'right', v: 'center' }, cen = { h: 'center', v: 'center' };
+  const borde = true;
+  const hojaBase = ws => { ws.grid = false; };
+  const sheets = [];
+  const wp = new XSheet('Portada'), wi = new XSheet('INICIO');
+  sheets.push(wp, wi);
+  const hojasMes = [];
+  let claves = null, estructuraFilas = null;
+  for (let m = 1; m <= 12; m++) {
+    const { F, K } = filasMesX(secs, aj, mvPor[m] || {});
+    if (estructuraFilas === null) { estructuraFilas = F; claves = K; }
+    const ws = new XSheet(MESES_P[m - 1]);
+    sheets.push(ws); hojasMes.push(ws);
+    hojaBase(ws);
+    ws.merges.push('A1:D1');
+    ws.set(1, 1, `PRESUPUESTO FAMILIAR  ·  ${MESES_P[m - 1].toUpperCase()} ${anio}`, Object.assign(ESTL({ fill: '1F4E79' }), { sz: 14, b: true, c: 'FFFFFF', h: 'center', v: 'center' }));
+    ws.heights[1] = 30;
+    ['CONCEPTO / DETALLE', 'IMPORTE (CUP)', '% INGRESO', 'NOTAS'].forEach((t, i) =>
+      ws.set(2, i + 1, t, ESTL({ sz: 9, b: true, c: 'FFFFFF', fill: '1F4E79', h: 'center' })));
+    for (const f of F) {
+      const { r, kind: kd } = f;
+      if (kd === 'blank') continue;
+      if (kd === 'band') {
+        ws.merges.push(`A${r}:D${r}`);
+        ws.set(r, 1, f.label, ESTL({ sz: 12, b: true, c: 'FFFFFF', fill: f.color, h: 'left' }));
+        ws.heights[r] = 20;
+        continue;
+      }
+      let aSt, bSt, bg;
+      if (kd === 'item') { bSt = ESTL({ c: '0000FF', nf: NUM_P, h: 'right' }); aSt = ESTL({ sz: 11, b: true }); bg = 'FFFFFF'; }
+      else if (kd === 'calc') { bSt = ESTL({ nf: NUM_P, h: 'right' }); aSt = ESTL({ sz: 11, b: true }); bg = 'FFFFFF'; }
+      else if (kd === 'sub') { bSt = ESTL({ b: true, c: f.tcolor, nf: NUM_P, h: 'right' }); aSt = ESTL({ b: true, c: f.tcolor }); bg = f.fill; }
+      else if (kd === 'res') { bSt = ESTL({ nf: NUM_P, h: 'right' }); aSt = ESTL({ sz: 11, b: true }); bg = 'DEEAF1'; }
+      else { bSt = ESTL({ sz: 12, b: true, c: 'FFFFFF', nf: NUM_P, h: 'right' }); aSt = ESTL({ sz: 12, b: true, c: 'FFFFFF' }); bg = f.color; ws.heights[r] = 22; }
+      aSt = Object.assign({}, aSt, { fill: bg, bb: 1, h: 'left', v: 'center' });
+      bSt = Object.assign({}, bSt, { fill: bg, bb: 1 });
+      const cSt = ESTL({ sz: 9, c: f.pct && kd === 'sub' ? f.tcolor : '595959', b: !!(f.pct && kd === 'sub'), nf: PCT_P, h: 'right', fill: bg, bb: 1 });
+      const dSt = ESTL({ sz: 9, c: '595959', fill: bg, bb: 1, h: 'left', v: 'center', wrap: true });
+      ws.set(r, 1, f.label, aSt);
+      ws.set(r, 2, kd === 'item' ? (f.v == null ? null : f.v) : { f: f.f }, bSt);
+      ws.set(r, 3, f.pct ? f.pct.replace('{r}', String(r)) : null, cSt);
+      ws.set(r, 4, f.nota || null, dSt);
+    }
+    ws.widths = { 1: 44, 2: 18, 3: 12, 4: 58 };
+    ws.freeze = 'A3';
+  }
+  // ----- resumen anual
+  const wr = new XSheet('RESUMEN ANUAL');
+  sheets.push(wr);
+  hojaBase(wr); wr.landscape = true;
+  wr.merges.push('A1:O1');
+  wr.set(1, 1, `PRESUPUESTO FAMILIAR  —  RESUMEN ANUAL ${anio}`, { sz: 13, b: true, c: 'FFFFFF', fill: '1F4E79', h: 'center', v: 'center' });
+  wr.heights[1] = 28;
+  ['CONCEPTO', ...MESES_P.map(x => x.slice(0, 3).toUpperCase()), 'TOTAL', 'PROM/MES'].forEach((t, i) =>
+    wr.set(2, i + 1, t, ESTL({ sz: 9, b: true, c: 'FFFFFF', fill: (i + 1) >= 14 ? '2E75B6' : '1F4E79', h: 'center' })));
+  const kfila = Math.max(...estructuraFilas.map(f => f.r)) + 2;
+  const kref = `$B$${kfila}`;
+  for (const f of estructuraFilas) {
+    const { r, kind: kd } = f;
+    if (kd === 'blank') continue;
+    if (kd === 'band') {
+      wr.merges.push(`A${r}:O${r}`);
+      wr.set(r, 1, f.label, ESTL({ sz: 10, b: true, c: 'FFFFFF', fill: f.color, h: 'left' }));
+      continue;
+    }
+    const bg = { item: 'FFFFFF', calc: 'FFFFFF', sub: f.fill, res: 'DEEAF1', big: f.color }[kd];
+    const blanco = kd === 'big';
+    const colTxt = blanco ? 'FFFFFF' : (kd === 'sub' ? (f.tcolor || '000000') : '000000');
+    const aSt = kd !== 'item' ? ESTL({ sz: 10, b: true, c: colTxt, h: 'left' }) : ESTL({ sz: 10, b: true, h: 'left' });
+    wr.set(r, 1, f.label, Object.assign(aSt, { fill: bg, bb: 1 }));
+    for (let m = 1; m <= 12; m++) {
+      wr.set(r, m + 1, { f: `'${MESES_P[m - 1]}'!B${r}` }, ESTL({ sz: 9, b: kd === 'sub' || kd === 'big', c: colTxt, nf: NUM_P, h: 'right', fill: bg, bb: 1 }));
+    }
+    wr.set(r, 14, { f: `SUM(B${r}:M${r})` }, ESTL({ sz: 9, b: true, c: colTxt, nf: NUM_P, h: 'right', fill: bg, bb: 1 }));
+    wr.set(r, 15, { f: `IF(${kref}>0,SUMPRODUCT((COLUMN($B${r}:$M${r})-1<=${kref})*$B${r}:$M${r})/${kref},0)` },
+           ESTL({ sz: 9, b: kd === 'sub' || kd === 'big', c: colTxt, nf: NUM_P, h: 'right', fill: bg, bb: 1 }));
+  }
+  wr.set(kfila, 1, 'Meses con datos reales (para PROM/MES y acumulados)', ESTL({ sz: 10, b: true, fill: 'F2F2F2' }));
+  wr.set(kfila, 2, k, ESTL({ sz: 9, b: true, c: '0000FF', fill: 'FFFF00', h: 'right', nf: '0' }));
+  wr.set(kfila, 3, '← la cambias en Ajustes de la app (meses cerrados); aquí también puedes editarla', ESTL({ sz: 9, c: '595959' }));
+  wr.set(kfila + 1, 1, 'El PROM/MES usa solo los meses con datos reales.', ESTL({ sz: 9, c: '595959' }));
+  wr.widths = { 1: 40 };
+  for (let i = 2; i <= 13; i++) wr.widths[i] = 12;
+  wr.widths[14] = 14; wr.widths[15] = 12;
+  wr.freeze = 'B3';
+
+  // ----- INICIO
+  hojaBase(wi);
+  wi.widths = { 1: 3, 2: 30, 3: 18, 4: 18, 5: 18, 6: 3 };
+  const banda = (r, txt, fill, sz, alto, color = 'FFFFFF', bold = true, al = cen) => {
+    wi.merges.push(`B${r}:E${r}`);
+    wi.set(r, 2, txt, Object.assign(ESTL({ sz, b: bold, c: color, fill }), al));
+    wi.heights[r] = alto;
+  };
+  banda(2, `PRESUPUESTO FAMILIAR ${anio}`, '1F4E79', 18, 34.5);
+  banda(3, 'Panel de control · Navegación rápida', '2E75B6', 11, 20, 'FFFFFF', false);
+  banda(5, 'Los indicadores se calculan solos desde la hoja RESUMEN ANUAL', 'FFFFFF', 9, 16, '595959', false, izq);
+  banda(7, 'IR A MES', '1F4E79', 12, 22);
+  let r = 8;
+  for (let m = 0; m < 12; m++) {
+    banda(r, '  ' + MESES_P[m], '2E75B6', 12, 21.75, 'FFFFFF', true, izq);
+    wi.links.push({ ref: `B${r}`, loc: `'${MESES_P[m]}'!A1`, display: '  ' + MESES_P[m] });
+    r += 2;
+  }
+  banda(r + 1, '  Ver Resumen Anual completo', '1F4E79', 12, 21.75, 'FFFFFF', true, izq);
+  wi.links.push({ ref: `B${r + 1}`, loc: `'RESUMEN ANUAL'!A1`, display: '  Ver Resumen Anual completo' });
+  r += 3;
+  banda(r, 'INDICADORES (meses con datos reales)', '1F4E79', 12, 22);
+  const RA = "'RESUMEN ANUAL'!";
+  const refK = RA + kref;
+  const acum = fila => `SUMPRODUCT((COLUMN(${RA}$B$${fila}:$M$${fila})-1<=${refK})*${RA}$B$${fila}:$M$${fila})`;
+  const ind = [['Meses con datos reales', { f: refK }, '0'],
+               ['Ingreso neto acumulado', { f: acum(claves.neto) }, NUM_P],
+               ['Gastos acumulados', { f: acum(claves.gastos) }, NUM_P],
+               ['Gasto promedio mensual', { f: `${RA}$O$${claves.gastos}` }, NUM_P]];
+  const filasInd = {};
+  ind.forEach(([et, fm, nf], i) => {
+    const rr = r + 1 + i;
+    filasInd[et] = rr;
+    wi.set(rr, 2, et, ESTL({ sz: 10, b: true, c: '1F4E79', fill: 'DEEAF1', h: 'left' }));
+    wi.merges.push(`C${rr}:E${rr}`);
+    wi.set(rr, 3, fm, ESTL({ sz: 10, b: true, fill: 'F2F2F2', h: 'right', nf }));
+  });
+  r = r + 7;
+  banda(r, 'GUÍA RÁPIDA', '1F4E79', 12, 22);
+  const notas = ['Este Excel lo crea la app: cada hoja de mes junta las compras de cada concepto (si hubo varias, sale la suma y el detalle en NOTAS).',
+                 'Los impuestos se calculan solos con los porcentajes de Ajustes. Azul = importes de la app; negro = fórmulas.',
+                 'Para cambiar algo, hazlo en la app y vuelve a crear el Excel.'];
+  notas.forEach((t, i) => {
+    wi.merges.push(`B${r + 1 + i}:E${r + 1 + i}`);
+    wi.set(r + 1 + i, 2, t, { sz: 9, c: '404040', h: 'left', v: 'top', wrap: true });
+    wi.heights[r + 1 + i] = 26;
+  });
+
+  // ----- Portada
+  hojaBase(wp);
+  wp.widths = { 1: 4, 2: 24, 3: 24, 4: 24, 5: 4 };
+  wp.merges.push('B3:D7');
+  wp.set(3, 2, 'PRESUPUESTO\nFAMILIAR', { sz: 30, b: true, c: 'FFFFFF', fill: '1F4E79', h: 'center', v: 'center', wrap: true });
+  for (let rr = 3; rr <= 7; rr++) {
+    wp.heights[rr] = 26;
+    for (const cc of [2, 3, 4]) wp.set(rr, cc, null, ESTL({ fill: '1F4E79' }));
+  }
+  wp.set(3, 2, 'PRESUPUESTO\nFAMILIAR', { sz: 30, b: true, c: 'FFFFFF', fill: '1F4E79', h: 'center', v: 'center', wrap: true });
+  wp.merges.push('B8:D8');
+  wp.set(8, 2, `Año ${anio}  ·  Cifras en CUP`, { sz: 13, c: 'FFFFFF', fill: '2E75B6', h: 'center', v: 'center' });
+  wp.heights[8] = 28;
+  wp.merges.push('B10:D10');
+  wp.set(10, 2, 'Resumen hasta los meses con datos reales', { sz: 10, b: true, c: '595959', h: 'center', v: 'center' });
+  [['INGRESO NETO', 'Ingreso neto acumulado', '375623'], ['GASTOS', 'Gastos acumulados', 'C00000']].forEach(([et, clave, col], i) => {
+    const cc = 2 + 2 * i;
+    wp.set(12, cc, et, { sz: 10, b: true, c: 'FFFFFF', fill: col, h: 'center', v: 'center' });
+    wp.set(13, cc, { f: `INICIO!C${filasInd[clave]}` }, { sz: 16, b: true, c: col, fill: 'F2F2F2', h: 'center', v: 'center', nf: '#,##0.00' });
+  });
+  wp.heights[13] = 36;
+  wp.merges.push('B15:D15');
+  wp.set(15, 2, { f: `"Meses con datos reales: "&INICIO!C${filasInd['Meses con datos reales']}` }, { sz: 10, c: '404040', h: 'center', v: 'center' });
+  wp.merges.push('B17:D17');
+  const ahora = new Date();
+  wp.set(17, 2, `Generado el ${pad2p(ahora.getDate())}/${pad2p(ahora.getMonth() + 1)}/${ahora.getFullYear()} ${pad2p(ahora.getHours())}:${pad2p(ahora.getMinutes())}`,
+         { sz: 9, c: '595959', h: 'center', v: 'center' });
+  wp.merges.push('B19:D19');
+  wp.set(19, 2, 'Ir al INICIO', { sz: 12, b: true, c: 'FFFFFF', fill: '2E75B6', h: 'center', v: 'center' });
+  wp.links.push({ ref: 'B19', loc: "'INICIO'!A1", display: 'Ir al INICIO' });
+  wp.heights[19] = 26;
+
+  const files = xlsxArchivos(sheets, reg);
+  return zipP(files);
+}
+/* ===EXCEL_FIN=== */
+
 
 const send=(url,method,body)=>api(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
 let tt;
@@ -941,7 +1360,7 @@ V.addEventListener('click',async e=>{
     t.disabled=true;
     try{
       const r=await send('/api/excel','POST',{});
-      $('#aExcelRes').innerHTML=`<a class="btn" href="/api/descargar/excel/${encodeURIComponent(r.nombre)}" download>Descargar ${esc(r.nombre)}</a>`;
+      $('#aExcelRes').innerHTML='<div>Excel descargado a Descargas: '+r.nombre+'</div>';
       toast('Excel guardado en '+r.carpeta);
     }catch(err){toast(err.message)}
     t.disabled=false;
