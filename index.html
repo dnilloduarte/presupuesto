@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8E3B4F">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon-192.png" type="image/svg+xml">
+<title>Presupuesto Familiar</title>
+<style>
+:root{
+  --bg:#EEF1EC;--sf:#FFFFFF;--sf2:#F5F7F4;--tx:#1D2B27;--mu:#667772;--ln:#D8DFDA;
+  --pri:#8E3B4F;--pri-t:#F5E8EC;--on-pri:#FFFFFF;--ok:#1E7F4F;--gas:#9A4B12;--gas-t:#F6E9DD;--neg:#D32F2F;--neg-t:#FDE7E7;
+  color-scheme:light;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding-top:env(safe-area-inset-top,0)}
+body.modal{overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+#vista{max-width:560px;margin:0 auto;padding:14px 14px calc(150px + env(safe-area-inset-bottom,0))}
+.num,b,.hero .v{font-variant-numeric:tabular-nums}
+.pos{color:var(--ok)}.neg{color:var(--neg)}.mu{color:var(--mu)}
+h1{font-size:22px;margin:4px 0 12px;font-weight:700;letter-spacing:-.2px}
+h2{font-size:15px;margin:22px 4px 8px;font-weight:700;color:var(--mu)}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.card+.card{margin-top:10px}
+.hero{background:var(--pri);color:var(--on-pri);border-radius:14px;padding:10px 14px 9px;width:62%;min-width:260px}
+.hero .l{font-size:12px;opacity:.85}
+.hero .v{font-size:24px;font-weight:700;letter-spacing:-.5px;margin:0}
+.hero .v small{font-size:12px;font-weight:600;opacity:.8;margin-left:4px}
+.hero.bad{background:var(--neg);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.stat{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:10px}
+.stat .l{font-size:12px;color:var(--mu)}
+.stat .v{font-size:16px;font-weight:700;margin-top:2px}
+.paso{display:flex;align-items:center;justify-content:space-between;background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:8px 8px 8px 14px;margin-top:8px}
+.paso span{color:var(--mu);font-size:14px}
+.paso div{display:flex;align-items:center;gap:6px}
+.paso button{width:38px;height:38px;border-radius:10px;border:1px solid var(--ln);background:var(--sf2);font-size:20px;line-height:1}
+.paso b{min-width:28px;text-align:center;font-size:18px}
+.paso input{width:120px;min-height:40px;padding:6px 10px;text-align:right}
+.paso button.ok{width:auto;padding:0 14px;font-size:15px;font-weight:600;background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.mrow{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;text-align:left;border:0;background:none;padding:12px 14px;border-top:1px solid var(--ln)}
+.mrow:first-child{border-top:0}
+.mrow .nm{font-weight:600}
+.mrow small{display:block;color:var(--mu);font-size:12.5px;margin-top:1px}
+.mrow.dim .nm{color:var(--mu);font-weight:500}
+.mrow b{font-size:16px;white-space:nowrap}
+.pill{font-size:11.5px;background:var(--pri-t);color:var(--pri);border-radius:99px;padding:1px 8px;margin-left:6px;font-weight:600}
+.mesnav{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mesnav h1{margin:0}
+.mesnav button{width:44px;height:44px;border-radius:12px;border:1px solid var(--ln);background:var(--sf);font-size:22px}
+.mesnav button:disabled{opacity:.35}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:11px 14px;border-top:1px solid var(--ln);min-height:44px}
+.fila:first-child{border-top:0}
+.fila.cero span{color:var(--mu)}
+.fila.cero b{color:var(--mu);font-weight:500}
+.fila.calc{cursor:default;color:var(--mu)}
+.fila.tot{background:var(--sf2);font-weight:700}
+.fila.fin{background:var(--pri-t);color:var(--pri);font-weight:700}
+.cnt{font-size:12px;color:var(--mu);font-style:normal;margin-left:4px}
+.grupo{font-size:15px;margin:22px 4px 8px;font-weight:700;color:var(--mu)}
+details{background:var(--sf);border:1px solid var(--ln);border-radius:14px;margin-top:8px;overflow:hidden}
+summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;cursor:pointer;min-height:48px}
+summary::-webkit-details-marker{display:none}
+summary .t{font-weight:600}
+summary .t small{display:block;color:var(--mu);font-weight:400;font-size:12.5px}
+summary b{white-space:nowrap}
+summary::after{content:"›";color:var(--mu);font-size:20px;transform:rotate(90deg);transition:transform .15s}
+details[open] summary::after{transform:rotate(-90deg)}
+.barra{height:4px;background:var(--gas-t)}
+.barra i{display:block;height:100%;background:var(--gas)}
+.vacio{padding:12px 14px;color:var(--mu);font-size:14px;border-top:1px solid var(--ln)}
+.mas{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--ln);background:var(--sf2);color:var(--pri);font-weight:600;padding:12px 14px}
+#nav{position:fixed;left:0;right:0;bottom:0;background:var(--sf);border-top:1px solid var(--ln);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0);z-index:5}
+#nav .in{display:flex;width:100%;max-width:560px}
+#nav button{flex:1;border:0;background:none;padding:9px 4px 10px;color:var(--mu);font-size:12.5px;display:flex;flex-direction:column;align-items:center;gap:2px}
+#nav button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#nav button.on{color:var(--pri);font-weight:700}
+#fab{position:fixed;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0));height:54px;padding:0 20px 0 16px;border-radius:99px;border:0;background:var(--pri);color:var(--on-pri);font-weight:700;display:flex;align-items:center;gap:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);z-index:6}
+#fab svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round}
+#fab[hidden]{display:none}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+#sheet[hidden]{display:none}
+.hoja{background:var(--sf);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom,0))}
+.hoja .cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.hoja .cab h3{margin:0;font-size:18px}
+.x{width:40px;height:40px;border-radius:10px;border:0;background:var(--sf2);font-size:22px}
+label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
+input,select{width:100%;padding:12px;border:1px solid var(--ln);border-radius:10px;background:var(--sf2);min-height:46px}
+input:focus,select:focus,button:focus-visible,summary:focus-visible{outline:2px solid var(--pri);outline-offset:1px}
+#hOpc{margin-top:6px;border:1px solid var(--ln);border-radius:10px;overflow:hidden}
+#hOpc:empty{display:none}
+.opc{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-top:1px solid var(--ln);background:var(--sf);padding:11px 12px;min-height:44px}
+.opc:first-child{border-top:0}
+.opc small{color:var(--mu)}
+.crear{padding:10px 12px;background:var(--pri-t);display:grid;gap:8px}
+.crear span{font-size:14px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.btn{border:1px solid var(--ln);background:var(--sf2);border-radius:12px;padding:13px;font-weight:600;min-height:48px}
+.btn.p{background:var(--pri);color:var(--on-pri);border-color:var(--pri)}
+.btn.d{color:var(--neg)}
+.btn.full{grid-column:1/-1}
+.movs{margin-top:16px;border:1px solid var(--ln);border-radius:12px;overflow:hidden}
+.movs .t{padding:9px 12px;background:var(--sf2);font-size:13px;color:var(--mu)}
+.mv{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;border:0;border-top:1px solid var(--ln);background:var(--sf);padding:10px 12px;min-height:44px}
+.mv small{display:block;color:var(--mu);font-size:12.5px}
+.mv.ed{background:var(--pri-t)}
+.tabla{overflow-x:auto;border:1px solid var(--ln);border-radius:14px;background:var(--sf)}
+table{border-collapse:separate;border-spacing:0;font-size:13px;min-width:max-content}
+th,td{padding:8px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--ln);font-variant-numeric:tabular-nums}
+th{background:var(--sf2);font-weight:700;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--sf);z-index:1;min-width:150px;max-width:170px;overflow:hidden;text-overflow:ellipsis;border-right:1px solid var(--ln)}
+th:first-child{background:var(--sf2);z-index:2}
+tr.sec td{font-weight:700;background:var(--sf2);cursor:pointer}
+tr.sec td:first-child{background:var(--sf2)}
+tr.sub td:first-child{padding-left:22px;font-weight:400;color:var(--mu)}
+tr.res td{font-weight:700}
+td.off,th.off{color:var(--mu);opacity:.65}
+td.z{color:var(--mu)}
+.ajus .row{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--ln)}
+.ajus .row:first-child{border-top:0}
+.ajus .row label{margin:0;font-size:15px;color:var(--tx)}
+.ajus .row small{display:block;color:var(--mu);font-size:12.5px}
+.ajus .pad{padding:12px 14px}
+a.btn{display:block;text-align:center;text-decoration:none;color:inherit;margin-top:8px}
+.nota{font-size:13px;color:var(--mu);margin:8px 4px}
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom,0));transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;max-width:88vw;text-align:center}
+#toast.on{opacity:1}
+/* ---------- ayuda ---------- */
+#ayuda{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:25;display:flex;align-items:flex-end;justify-content:center}
+#ayuda[hidden]{display:none}
+.ay{background:var(--sf);width:100%;max-width:560px;max-height:92vh;max-height:92dvh;display:flex;flex-direction:column;border-radius:20px 20px 0 0;overflow:hidden}
+.ay .top{padding:14px 16px 10px;border-bottom:1px solid var(--ln)}
+.ay .cab{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.ay .cab h3{margin:0;font-size:18px}
+.ay .cuerpo{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 14px calc(14px + env(safe-area-inset-bottom,0))}
+.ay .at{padding:10px 14px 12px;border-top:1px solid var(--ln);font-size:14.5px;line-height:1.5}
+.ay .at p{margin:0 0 8px}
+.ay .at ul,.ay .at ol{margin:0 0 8px;padding-left:20px}
+.ay .at li{margin-bottom:5px}
+.ay .aviso{background:var(--pri-t);border-left:4px solid var(--pri);border-radius:8px;padding:8px 10px;margin:0 0 8px}
+.ay .vac{display:none;text-align:center;color:var(--mu);padding:22px 8px;font-size:14px}
+.ay .pie{padding:8px 16px calc(10px + env(safe-area-inset-bottom,0));border-top:1px solid var(--ln);font-size:12px;color:var(--mu);text-align:center}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="importBox" style="display:none;margin:12px;padding:14px;background:#fff;border:1px solid #d9b7c0;border-radius:12px"><b>Primera vez:</b> elige el archivo de datos del presupuesto.<label class="btn" style="display:block;text-align:center;margin-top:10px;cursor:pointer">📂 Elegir archivo .json<input type="file" accept=".json,application/json" style="display:none" onchange="presImportarArchivo(this)"></label></div>
+<main id="vista"></main>
+
+<button id="fab" aria-label="Anotar un movimiento"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Anotar</button>
+
+<nav id="nav"><div class="in">
+  <button data-go="inicio"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Inicio</button>
+  <button data-go="mes"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Mes</button>
+  <button data-go="anual"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Año</button>
+  <button data-go="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>Ajustes</button>
+  <button id="nAyuda" type="button" aria-label="Ayuda"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.7M12 17h.01"/></svg>Ayuda</button>
+</div></nav>
+
+<div id="sheet" hidden><div class="hoja" role="dialog" aria-modal="true" aria-labelledby="hTitulo">
+  <div class="cab"><h3 id="hTitulo">Anotar</h3><button class="x" id="hCerrar" aria-label="Cerrar">×</button></div>
+  <label for="hMes">Mes</label><select id="hMes"></select>
+  <label for="hBuscar">Concepto</label>
+  <input id="hBuscar" placeholder="Busca: arroz, transporte, salario…" autocomplete="off">
+  <div id="hOpc"></div>
+  <label for="hImp">Importe (CUP)</label>
+  <input id="hImp" inputmode="decimal" placeholder="0">
+  <label for="hNota">Nota (opcional)</label>
+  <input id="hNota" maxlength="200">
+  <label for="hFecha">Fecha</label>
+  <input id="hFecha" type="date">
+  <div class="btns">
+    <button class="btn p" id="hGuardar">Guardar</button>
+    <button class="btn" id="hOtro">Guardar y otro</button>
+    <button class="btn d full" id="hBorrar" hidden>Eliminar este movimiento</button>
+    <button class="btn full" id="hNuevo" hidden>Cancelar edición</button>
+  </div>
+  <div id="hLista"></div>
+</div></div>
+<div id="ayuda" hidden><div class="ay" role="dialog" aria-modal="true" aria-labelledby="ayTit">
+  <div class="top">
+    <div class="cab"><h3 id="ayTit">Ayuda</h3><button class="x" id="ayCerrar" type="button" aria-label="Cerrar">×</button></div>
+    <input id="ayBuscar" type="search" placeholder="Buscar en la ayuda…" autocomplete="off" autocapitalize="none" spellcheck="false">
+  </div>
+  <div class="cuerpo" id="ayCuerpo">
+
+    <details data-t="que es la app para que sirve presupuesto familiar ingresos gastos balance cup">
+      <summary><span class="t">¿Qué es esta app?</span></summary>
+      <div class="at">
+        <p>Es el presupuesto de tu familia, mes por mes. Tú anotas lo q entra y lo q sale, y la app calcula los impuestos, el ingreso neto y el balance de cada mes y del año. Todo en CUP.</p>
+        <p>Funciona sin internet y los datos se guardan en tu teléfono.</p>
+      </div>
+    </details>
+
+    <details data-t="barra de abajo inicio mes anio ajustes ayuda boton anotar menu">
+      <summary><span class="t">La barra de abajo y el botón Anotar</span></summary>
+      <div class="at">
+        <ul>
+          <li><b>Inicio:</b> el resumen del mes actual y la lista de los 12 meses.</li>
+          <li><b>Mes:</b> el detalle de un mes: ingresos, deducciones y gastos.</li>
+          <li><b>Año:</b> la tabla del año completo.</li>
+          <li><b>Ajustes:</b> meses cerrados, impuestos, copias y Excel.</li>
+          <li><b>Ayuda:</b> esta ventana.</li>
+        </ul>
+        <p>El botón redondo <b>+ Anotar</b> sirve para registrar un ingreso o un gasto. Solo aparece en Inicio y en Mes.</p>
+      </div>
+    </details>
+
+    <details data-t="inicio balance del mes ingreso neto gastos promedio dinero al empezar meses cerrados lista rojo">
+      <summary><span class="t">La pantalla de Inicio</span></summary>
+      <div class="at">
+        <ul>
+          <li><b>Balance del mes:</b> lo q te queda (ingreso neto menos gastos). Sale en rojo si es negativo, o sea, si gastas más de lo q entra.</li>
+          <li><b>Ingreso neto, Gastos y Gasto promedio:</b> los números del mes actual y el promedio mensual.</li>
+          <li><b>Dinero al empezar el mes:</b> escribe cuánto tenías y toca <b>Guardar</b>.</li>
+          <li><b>Meses cerrados:</b> con − y + dices cuántos meses ya terminaron (mira el tema siguiente).</li>
+          <li><b>Meses:</b> la lista con ingreso, gastos y balance de cada uno. Toca un mes para abrirlo.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details data-t="meses cerrados gasto promedio gris terminaron">
+      <summary><span class="t">Meses cerrados</span></summary>
+      <div class="at">
+        <p>Son los meses q ya terminaron. El <b>gasto promedio</b> se calcula solo con ellos, para q un mes a medias no lo estropee.</p>
+        <p>Lo cambias con − y + en Inicio, o en Ajustes. En la tabla del Año, los meses q no están cerrados salen en gris.</p>
+      </div>
+    </details>
+
+    <details data-t="mes detalle flechas ingresos deducciones impuesto salario neto disponible gastos secciones servicios alimentos otros resumen">
+      <summary><span class="t">La pestaña Mes</span></summary>
+      <div class="at">
+        <ul>
+          <li>Las flechas <b>‹ ›</b> cambian de mes.</li>
+          <li><b>Ingresos:</b> toca un concepto para anotar o ver lo q ya anotaste.</li>
+          <li><b>Deducciones:</b> los impuestos se calculan solos (un % del salario y otro % sobre lo q pase del tope). Más abajo salen el salario después de impuestos y el <b>ingreso neto disponible</b>.</li>
+          <li><b>Gastos:</b> están en secciones (Servicios, Alimentos, Otros gastos). Toca una sección para abrirla: ves su total, qué % del ingreso representa y sus conceptos.</li>
+          <li>Si un concepto tiene varios movimientos sale <b>×2</b>, <b>×3</b>…</li>
+          <li><b>+ Anotar en…</b> (dentro de cada sección) abre la hoja de anotar ya con esa sección.</li>
+          <li><b>Resumen del mes:</b> ingreso neto, total de gastos y balance.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details data-t="anotar movimiento nuevo concepto importe nota fecha guardar y otro crear concepto no existe buscar">
+      <summary><span class="t">Cómo anotar un ingreso o un gasto</span></summary>
+      <div class="at">
+        <ol>
+          <li>Toca <b>+ Anotar</b> (o toca un concepto, o <b>+ Anotar en…</b>).</li>
+          <li>Revisa el <b>Mes</b>.</li>
+          <li>En <b>Concepto</b> escribe unas letras (arroz, transporte, salario…) y toca el q salga en la lista.</li>
+          <li>Escribe el <b>Importe</b> en CUP. La <b>Nota</b> es opcional y la <b>Fecha</b> sale con la de hoy.</li>
+          <li>Toca <b>Guardar</b>. Si vas a anotar varios seguidos, toca <b>Guardar y otro</b>.</li>
+        </ol>
+        <p class="aviso">Si el concepto no existe, la app te lo dice y te deja crearlo: escoge la sección de gastos y toca <b>Crear concepto</b>.</p>
+      </div>
+    </details>
+
+    <details data-t="editar eliminar borrar movimiento corregir cambiar mes equivocado ya anotado">
+      <summary><span class="t">Corregir o eliminar un movimiento</span></summary>
+      <div class="at">
+        <ol>
+          <li>Toca el concepto en la pestaña Mes.</li>
+          <li>Abajo, en <b>Ya anotado en…</b>, toca el movimiento q quieres cambiar.</li>
+          <li>Cambia el importe, la nota o la fecha y toca <b>Guardar cambios</b>. O toca <b>Eliminar este movimiento</b> (te pide confirmar).</li>
+        </ol>
+        <p>Si ya no quieres editarlo, toca <b>Cancelar edición</b>.</p>
+        <p class="aviso">Si lo anotaste en el mes equivocado, elimínalo y anótalo de nuevo en el mes correcto.</p>
+      </div>
+    </details>
+
+    <details data-t="anio anual tabla total promedio prom mes deslizar seccion gris">
+      <summary><span class="t">La pestaña Año</span></summary>
+      <div class="at">
+        <ul>
+          <li>Es una tabla con los 12 meses, el <b>Total</b> y el <b>promedio por mes</b>. Desliza el dedo hacia los lados para verla completa.</li>
+          <li>Arriba están el ingreso neto, las deducciones, los gastos y el balance.</li>
+          <li>Toca una sección (▸) para ver los conceptos q tiene.</li>
+          <li>Los meses en gris todavía no están cerrados y no cuentan para el promedio.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details data-t="ajustes impuestos tasa tope ley meses cerrados configuracion">
+      <summary><span class="t">Ajustes: meses cerrados e impuestos</span></summary>
+      <div class="at">
+        <ul>
+          <li><b>Meses cerrados:</b> cuántos meses ya terminaron.</li>
+          <li><b>Impuesto sobre el salario (%)</b> y <b>Impuesto adicional (%)</b> con su <b>tope</b> en CUP: el adicional se aplica a lo q pase del tope en cada salario.</li>
+        </ul>
+        <p class="aviso">No toques los impuestos: solo cambian si cambia la ley.</p>
+        <p>Cada cambio se aplica al tocar su botón <b>Guardar</b>.</p>
+      </div>
+    </details>
+
+    <details data-t="copias seguridad siguiente entrega"><summary><span class="t">Copias de seguridad</span></summary><div class="at"><p>Llegan en la siguiente entrega. Por ahora, tus datos se guardan en este teléfono.</p></div></details>
+
+    <details data-t="excel csv json exportar crear excel descargar archivo restaurar desde archivo otras opciones">
+      <summary><span class="t">Excel y otras opciones</span></summary>
+      <div class="at">
+        <ul>
+          <li><b>Crear Excel:</b> arma un Excel con portada, inicio, una hoja por mes y el resumen anual, y lo guarda en tu teléfono (los últimos 10). Después sale el botón para descargarlo.</li>
+          <li><b>Copia en un archivo (.json):</b> baja una copia completa de la app.</li>
+          <li><b>Restaurar desde un archivo (.json):</b> reemplaza todos los datos por los de ese archivo (te pide confirmar).</li>
+          <li><b>Exportar movimientos (.csv):</b> la lista de movimientos para abrirla en otra aplicación.</li>
+        </ul>
+      </div>
+    </details>
+
+    <details data-t="problemas comunes datos guardar telefono"><summary><span class="t">Problemas comunes</span></summary><div class="at"><ul><li>Los datos se guardan en este teléfono. Si borras los datos de Chrome, se pierden.</li><li>Para pasar los datos a otro teléfono usa la copia de respaldo cuando esté disponible.</li></ul></div></details>
+
+    <div class="vac" id="ayVac">No encontré nada con esa palabra. Prueba con otra (ej.: anotar, copia, impuestos).</div>
+  </div>
+  <div class="pie">Presupuesto Familiar · Toca un tema para abrirlo</div>
+</div></div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const fmt=n=>{n=Math.round(Number(n||0)*100)/100;return n.toLocaleString('en-US',{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})};
+const fmt0=n=>Math.abs(n)<0.5?'–':Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const ABR=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+const S={est:null,mesVer:new Date().getMonth()+1,open:new Set(),openA:new Set()};
+
+/* ===BLOQUE_LOCAL_INICIO=== */
+/* Sustituye al servidor Presupuesto_Familiar.py: los datos y los cálculos se hacen en este teléfono. */
+const LS_PRES = 'pres_bd_v1';
+const MESES_P = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+const NOTA_INICIO_P = "Dinero al empezar el mes";
+const pad2p = n => String(n).padStart(2, '0');
+/* Redondeo igual que Python: a 2 decimales, mitad al par */
+function pyRound(x, n = 2) {
+  const f = Math.pow(10, n), m = x * f;
+  let r = Math.round(m);
+  if (Math.abs(Math.abs(m) % 1 - 0.5) < 1e-9) r = 2 * Math.round(m / 2);
+  return r / f;
+}
+function numP(v) {
+  if (v == null) return null;
+  const s = String(v).replace(',', '.').trim();
+  if (s === '') return null;
+  const x = Number(s);
+  return (Number.isFinite(x) && Math.abs(x) < 1e12) ? pyRound(x) : null;
+}
+
+/* ---- almacenamiento ---- */
+function presCargar() {
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(LS_PRES) || 'null'); } catch (e) { d = null; }
+  if (!d || typeof d !== 'object') d = {};
+  d.secciones = Array.isArray(d.secciones) ? d.secciones : [];
+  d.conceptos = Array.isArray(d.conceptos) ? d.conceptos : [];
+  d.movimientos = Array.isArray(d.movimientos) ? d.movimientos : [];
+  d.ajustes = (d.ajustes && typeof d.ajustes === 'object') ? d.ajustes : {};
+  d.seq = Number(d.seq) || 0;
+  return d;
+}
+function presGuardar(d) {
+  try { localStorage.setItem(LS_PRES, JSON.stringify(d)); }
+  catch (e) { throw new Error('No se pudo guardar en el teléfono (¿memoria del navegador llena?)'); }
+}
+function presId(d) { d.seq += 1; return d.seq; }
+
+/* ---- ajustes (mismos valores por defecto que el servidor) ---- */
+function ajustesP(d) {
+  const a = d.ajustes;
+  const f = (k, def) => { const x = parseFloat(a[k] !== undefined ? a[k] : def); return Number.isFinite(x) ? x : def; };
+  return {
+    tasa5: f('tasa5', 0.05),
+    tasa3: f('tasa3', 0.03),
+    umbral: f('umbral', 3260),
+    meses_cerrados: Math.trunc(f('meses_cerrados', 0)),
+    anio: Math.trunc(f('anio', 2026)),
+  };
+}
+
+/* ---- estructura ---- */
+function estructuraP(d) {
+  return d.secciones.slice().sort((a, b) => a.orden - b.orden).map(s => ({
+    id: s.id, nombre: s.nombre, grupo: s.grupo, tipo: s.tipo,
+    conceptos: d.conceptos.filter(c => c.seccion_id === s.id)
+      .sort((a, b) => (a.orden - b.orden) || (a.id - b.id))
+      .map(c => ({ id: c.id, nombre: c.nombre })),
+  }));
+}
+
+/* ---- totales por mes y concepto ---- */
+function totalesP(d) {
+  const tot = {}, cnt = {};
+  const suma = {};
+  for (const m of d.movimientos) {
+    const k = m.mes + '|' + m.concepto_id;
+    if (!suma[k]) suma[k] = { mes: m.mes, c: m.concepto_id, t: 0, n: 0 };
+    suma[k].t += Number(m.importe) || 0;
+    suma[k].n += 1;
+  }
+  for (const k in suma) {
+    const r = suma[k];
+    (tot[r.mes] = tot[r.mes] || {})[r.c] = pyRound(r.t);
+    (cnt[r.mes] = cnt[r.mes] || {})[r.c] = r.n;
+  }
+  return { tot, cnt };
+}
+
+/* ---- cálculos del mes (copia de calcular_mes) ---- */
+function calcularMesP(secs, aj, t) {
+  const porNombre = {};
+  let gastos = 0.0;
+  for (const s of secs) {
+    for (const c of s.conceptos) {
+      const v = t[c.id] || 0.0;
+      if (s.tipo === 'gasto') gastos += v;
+      else porNombre[c.nombre] = v;
+    }
+  }
+  const pn = k => (k in porNombre ? porNombre[k] : 0.0);
+  const sal = pn('Salario'), atr = pn('Salario atrasado');
+  const imp5 = pyRound((sal + atr) * aj.tasa5);
+  const imp3 = pyRound((Math.max(0, sal - aj.umbral) + Math.max(0, atr - aj.umbral)) * aj.tasa3);
+  const ret = pn('Retención extra (incentivo acumulado)');
+  const ded = pyRound(imp5 + imp3 + ret);
+  const salNeto = pyRound(sal + atr - ded);
+  const otros = ['Universidad', 'Salario Censo', 'Vacaciones', 'Otros ingresos', 'Utilidades']
+    .reduce((acc, n) => acc + pn(n), 0);
+  let bruto = 0;
+  for (const k in porNombre) if (k !== 'Retención extra (incentivo acumulado)') bruto += porNombre[k];
+  bruto = pyRound(bruto);
+  const neto = pyRound(salNeto + otros);
+  gastos = pyRound(gastos);
+  return { bruto, imp5, imp3, retencion: ret, deducciones: ded, salario_neto: salNeto, neto,
+           gastos, balance: pyRound(neto - gastos) };
+}
+
+/* ---- rutas ---- */
+function idOtrosIngresosP(d) {
+  const sec = d.secciones.filter(s => s.tipo === 'ingreso').map(s => s.id);
+  const c = d.conceptos.filter(c => c.nombre === 'Otros ingresos' && sec.includes(c.seccion_id))
+    .sort((a, b) => a.id - b.id)[0];
+  return c ? c.id : null;
+}
+function apiEstructuraP(d) {
+  return { secciones: estructuraP(d), ajustes: ajustesP(d), meses: MESES_P };
+}
+function apiMesP(d, mes) {
+  if (!(mes >= 1 && mes <= 12)) throw new Error('Mes inválido');
+  const secs = estructuraP(d), aj = ajustesP(d);
+  const { tot, cnt } = totalesP(d);
+  const t = tot[mes] || {}, n = cnt[mes] || {};
+  const calc = calcularMesP(secs, aj, t);
+  for (const s of secs) {
+    let suma = 0;
+    for (const c of s.conceptos) suma += (t[c.id] || 0.0);
+    s.total = pyRound(suma);
+    for (const c of s.conceptos) { c.total = t[c.id] || 0.0; c.n = n[c.id] || 0; }
+  }
+  const movs = d.movimientos.filter(m => m.mes === mes).sort((a, b) => a.id - b.id)
+    .map(m => ({ id: m.id, concepto_id: m.concepto_id, importe: m.importe, nota: m.nota ?? null, fecha: m.fecha ?? null }));
+  return { mes, nombre: MESES_P[mes - 1], calc, secciones: secs, movs, ajustes: aj };
+}
+function apiInicioP(d) {
+  const secs = estructuraP(d), aj = ajustesP(d);
+  const { tot } = totalesP(d);
+  const meses = [];
+  for (let m = 1; m <= 12; m++) {
+    const c = calcularMesP(secs, aj, tot[m] || {});
+    meses.push({ mes: m, nombre: MESES_P[m - 1], neto: c.neto, gastos: c.gastos, balance: c.balance,
+                 tiene: !!(tot[m] && Object.keys(tot[m]).length) });
+  }
+  const k = Math.max(0, Math.min(12, aj.meses_cerrados));
+  const ing = pyRound(meses.slice(0, k).reduce((a, x) => a + x.neto, 0));
+  const gas = pyRound(meses.slice(0, k).reduce((a, x) => a + x.gastos, 0));
+  const mesAct = new Date().getMonth() + 1;
+  const cid = idOtrosIngresosP(d);
+  const fila = cid ? d.movimientos.find(m => m.mes === mesAct && m.concepto_id === cid && m.nota === NOTA_INICIO_P) : null;
+  return { anio: aj.anio, meses_cerrados: k, ingreso_acum: ing, gastos_acum: gas,
+           balance_acum: pyRound(ing - gas), promedio: k ? pyRound(gas / k) : 0,
+           meses, mes_actual: mesAct, dinero_inicio: fila ? fila.importe : 0 };
+}
+function apiDineroInicioP(d, body) {
+  const mes = Math.trunc(Number(body.mes || 0)) || 0;
+  const imp = (body.importe != null && String(body.importe).trim() !== '') ? numP(body.importe) : 0.0;
+  if (!(mes >= 1 && mes <= 12)) throw new Error('Mes inválido');
+  if (imp === null || Math.abs(imp) > 1e10) throw new Error('Escribe un número');
+  const cid = idOtrosIngresosP(d);
+  if (!cid) throw new Error("No encuentro el concepto 'Otros ingresos'");
+  const fila = d.movimientos.find(m => m.mes === mes && m.concepto_id === cid && m.nota === NOTA_INICIO_P);
+  if (imp === 0) {
+    if (fila) d.movimientos = d.movimientos.filter(m => m !== fila);
+  } else if (fila) {
+    fila.importe = imp;
+  } else {
+    const anio = ajustesP(d).anio;
+    d.movimientos.push({ id: presId(d), mes, concepto_id: cid, importe: imp, nota: NOTA_INICIO_P,
+                         fecha: anio + '-' + pad2p(mes) + '-01' });
+  }
+  presGuardar(d);
+  return { ok: true };
+}
+function apiAnualP(d) {
+  const secs = estructuraP(d), aj = ajustesP(d);
+  const { tot } = totalesP(d);
+  const calc = [];
+  for (let m = 1; m <= 12; m++) calc.push(calcularMesP(secs, aj, tot[m] || {}));
+  const k = Math.max(0, Math.min(12, aj.meses_cerrados));
+  const out = secs.map(s => {
+    const filas = [];
+    for (const c of s.conceptos) {
+      const vals = [];
+      for (let m = 1; m <= 12; m++) vals.push((tot[m] || {})[c.id] || 0.0);
+      if (vals.some(v => v !== 0)) filas.push({ nombre: c.nombre, vals });
+    }
+    const sub = [];
+    for (let i = 0; i < 12; i++) sub.push(pyRound(filas.reduce((a, f) => a + f.vals[i], 0)));
+    return { nombre: s.nombre, grupo: s.grupo, tipo: s.tipo, filas, sub };
+  });
+  return { secciones: out, calc, meses_cerrados: k, meses: MESES_P };
+}
+function movDatosP(body) {
+  const mes = Math.trunc(Number(body.mes || 0)) || 0;
+  const imp = numP(body.importe);
+  const cid = Math.trunc(Number(body.concepto_id || 0)) || 0;
+  if (!(mes >= 1 && mes <= 12)) throw new Error('Mes inválido');
+  if (imp === null || imp === 0) throw new Error('Escribe un importe');
+  if (!cid) throw new Error('Elige un concepto');
+  const nota = String(body.nota || '').trim().slice(0, 200) || null;
+  const fecha = String(body.fecha || '').trim().slice(0, 10) || null;
+  return { mes, concepto_id: cid, importe: imp, nota, fecha };
+}
+function apiMovNuevoP(d, body) {
+  const datos = movDatosP(body);
+  if (!d.conceptos.some(c => c.id === datos.concepto_id)) throw new Error('Concepto no existe');
+  const id = presId(d);
+  d.movimientos.push(Object.assign({ id }, datos));
+  presGuardar(d);
+  return { ok: true, id };
+}
+function apiMovCambiarP(d, mid, metodo, body) {
+  if (metodo === 'DELETE') {
+    d.movimientos = d.movimientos.filter(m => m.id !== mid);
+  } else {
+    const datos = movDatosP(body);
+    const m = d.movimientos.find(x => x.id === mid);
+    if (m) Object.assign(m, datos);
+  }
+  presGuardar(d);
+  return { ok: true };
+}
+function apiConceptoNuevoP(d, body) {
+  const nombre = String(body.nombre || '').trim().slice(0, 60);
+  const sid = Math.trunc(Number(body.seccion_id || 0)) || 0;
+  if (!nombre || !sid) throw new Error('Falta el nombre o la sección');
+  if (!d.secciones.some(s => s.id === sid)) throw new Error('Sección no existe');
+  const ya = d.conceptos.find(c => c.seccion_id === sid && c.nombre.toLowerCase() === nombre.toLowerCase());
+  if (ya) return { ok: true, id: ya.id };
+  const orden = d.conceptos.filter(c => c.seccion_id === sid).reduce((a, c) => Math.max(a, c.orden), 0) + 1;
+  const id = presId(d);
+  d.conceptos.push({ id, seccion_id: sid, nombre, orden });
+  presGuardar(d);
+  return { ok: true, id };
+}
+function apiAjustesP(d, body) {
+  const nuevo = Object.assign({}, d.ajustes);
+  for (const k of ['tasa5', 'tasa3', 'umbral', 'meses_cerrados']) {
+    if (k in body) {
+      let v = numP(body[k]);
+      if (v === null || v < 0) throw new Error('Valor inválido en ' + k);
+      if (k === 'meses_cerrados') v = Math.max(0, Math.min(12, Math.trunc(v)));
+      nuevo[k] = String(v);
+    }
+  }
+  d.ajustes = nuevo;
+  presGuardar(d);
+  return { ok: true };
+}
+
+/* ---- importar datos (formato de semilla.json: nombres, no ids) ---- */
+function presImportarDatos(datos) {
+  if (!datos || typeof datos !== 'object' || !Array.isArray(datos.secciones)) throw new Error('El archivo no tiene secciones');
+  const d = { secciones: [], conceptos: [], movimientos: [], ajustes: {}, seq: 0 };
+  const ids = {};
+  datos.secciones.forEach((s, i) => {
+    const sid = presId(d);
+    d.secciones.push({ id: sid, nombre: s.nombre, grupo: s.grupo, tipo: s.tipo, orden: i });
+    (s.conceptos || []).forEach((c, j) => {
+      const cid = presId(d);
+      d.conceptos.push({ id: cid, seccion_id: sid, nombre: c, orden: j });
+      ids[s.nombre + '\u0001' + c] = cid;
+    });
+  });
+  let omitidos = 0;
+  for (const m of (datos.movimientos || [])) {
+    const cid = ids[m.seccion + '\u0001' + m.concepto];
+    if (!cid) { omitidos++; continue; }
+    d.movimientos.push({ id: presId(d), mes: Number(m.mes), concepto_id: cid, importe: Number(m.importe) || 0,
+                         nota: m.nota ?? null, fecha: m.fecha ?? null });
+  }
+  for (const k in (datos.ajustes || {})) d.ajustes[k] = String(datos.ajustes[k]);
+  presGuardar(d);
+  return { secciones: d.secciones.length, conceptos: d.conceptos.length, movimientos: d.movimientos.length, omitidos };
+}
+function mostrarImportar(visible) {
+  const ib = document.getElementById('importBox');
+  if (ib) ib.style.display = visible ? 'block' : 'none';
+}
+async function presImportarArchivo(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  try {
+    const datos = JSON.parse(await f.text());
+    const r = presImportarDatos(datos);
+    alert('Datos importados: ' + r.movimientos + ' movimientos, ' + r.conceptos + ' conceptos' + (r.omitidos ? ' (' + r.omitidos + ' omitidos)' : ''));
+    location.reload();
+  } catch (e) {
+    alert('No se pudo importar: ' + (e.message || 'archivo inválido'));
+  }
+  input.value = '';
+}
+
+/* ---- enrutador: la página llama a las mismas rutas ---- */
+const PROXIMA_ENTREGA = 'Esta función llega en la siguiente entrega.';
+async function api(url, opt) {
+  const metodo = (opt && opt.method) || 'GET';
+  let body = {};
+  if (opt && typeof opt.body === 'string') { try { body = JSON.parse(opt.body) || {}; } catch (e) { body = {}; } }
+  const ruta = url.split('?')[0];
+  const d = presCargar();
+  if (metodo === 'GET' && ruta === '/api/estructura') {
+    const r = apiEstructuraP(d);
+    mostrarImportar(r.secciones.length === 0);
+    return r;
+  }
+  if (metodo === 'GET' && ruta.startsWith('/api/mes/')) return apiMesP(d, Number(ruta.slice(9)));
+  if (metodo === 'GET' && ruta === '/api/inicio') return apiInicioP(d);
+  if (metodo === 'PUT' && ruta === '/api/dinero_inicio') return apiDineroInicioP(d, body);
+  if (metodo === 'GET' && ruta === '/api/anual') return apiAnualP(d);
+  if (metodo === 'POST' && ruta === '/api/mov') return apiMovNuevoP(d, body);
+  if ((metodo === 'PUT' || metodo === 'DELETE') && ruta.startsWith('/api/mov/')) return apiMovCambiarP(d, Number(ruta.slice(9)), metodo, body);
+  if (metodo === 'POST' && ruta === '/api/concepto') return apiConceptoNuevoP(d, body);
+  if (metodo === 'PUT' && ruta === '/api/ajustes') return apiAjustesP(d, body);
+  throw new Error(PROXIMA_ENTREGA);
+}
+/* ===BLOQUE_LOCAL_FIN=== */
+
+const send=(url,method,body)=>api(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+let tt;
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+const cls=n=>n<0?'neg':'pos';
+const hoyISO=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+/* ---------- navegación ---------- */
+function ruta(){const h=(location.hash||'#/inicio').slice(2).split('/');return {v:h[0]||'inicio',n:parseInt(h[1])||0}}
+async function render(){
+  const r=ruta(),v=$('#vista');
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===r.v));
+  $('#fab').hidden=!(r.v==='inicio'||r.v==='mes');
+  try{
+    if(!S.est)S.est=await api('/api/estructura');
+    if(r.v==='mes')v.innerHTML=await vMes(Math.min(12,Math.max(1,r.n||S.mesVer)));
+    else if(r.v==='anual')v.innerHTML=await vAnual();
+    else if(r.v==='ajustes')v.innerHTML=vAjustes();
+    else v.innerHTML=await vInicio();
+  }catch(e){v.innerHTML='<div class="card"><div class="vacio">'+esc(e.message)+'</div></div>'}
+}
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{
+  const g=b.dataset.go;location.hash='#/'+(g==='mes'?'mes/'+S.mesVer:g);
+});
+
+/* ---------- inicio ---------- */
+async function vInicio(){
+  const d=await api('/api/inicio');
+  const k=d.meses_cerrados;
+  const lista=d.meses.map(m=>`<button class="mrow${m.tiene?'':' dim'}" data-mes="${m.mes}">
+    <div><span class="nm">${m.nombre}</span>${m.mes===d.mes_actual?'<span class="pill">este mes</span>':''}
+    <small>Ingreso ${fmt(m.neto)} · Gastos ${fmt(m.gastos)}</small></div>
+    <b class="${m.tiene?cls(m.balance):'mu'}">${m.tiene?fmt(m.balance):'–'}</b></button>`).join('');
+  const mA=d.meses[d.mes_actual-1];
+  return `<h1>Presupuesto familiar ${d.anio}</h1>
+  <div class="hero${mA.balance<0?' bad':''}"><div class="l">Balance de ${mA.nombre}</div>
+    <div class="v">${fmt(mA.balance)}<small>CUP</small></div></div>
+  <div class="stats">
+    <div class="stat"><div class="l">Ingreso neto del mes</div><div class="v">${fmt(mA.neto)}</div></div>
+    <div class="stat"><div class="l">Gastos del mes</div><div class="v">${fmt(mA.gastos)}</div></div>
+    <div class="stat"><div class="l">Gasto promedio por mes</div><div class="v">${fmt(d.promedio)}</div></div>
+  </div>
+  <div class="paso"><span>Dinero al empezar ${mA.nombre}</span>
+    <div><input id="iDin" inputmode="decimal" placeholder="0" value="${d.dinero_inicio||''}" aria-label="Dinero al empezar el mes"><button class="ok" id="iDinG" data-mesd="${d.mes_actual}">Guardar</button></div></div>
+  <div class="paso"><span>Meses cerrados (para el gasto promedio)</span>
+    <div><button data-k="-1" aria-label="Menos">−</button><b>${k}</b><button data-k="1" aria-label="Más">+</button></div></div>
+  <h2>Meses</h2><div class="card">${lista}</div>`;
+}
+
+/* ---------- mes ---------- */
+function filaC(c){
+  const z=!c.total;
+  return `<button class="fila${z?' cero':''}" data-c="${c.id}"><span>${esc(c.nombre)}${c.n>1?`<i class="cnt">×${c.n}</i>`:''}</span><b>${z?'–':fmt(c.total)}</b></button>`;
+}
+async function vMes(n){
+  const d=await api('/api/mes/'+n);S.d=d;S.mesVer=n;const c=d.calc;
+  const ing=d.secciones.find(s=>s.tipo==='ingreso'),ded=d.secciones.find(s=>s.tipo==='retencion');
+  const gastos=d.secciones.filter(s=>s.tipo==='gasto');
+  let h=`<div class="mesnav"><button data-m="-1" ${n<=1?'disabled':''} aria-label="Mes anterior">‹</button><h1>${d.nombre} ${d.ajustes.anio}</h1><button data-m="1" ${n>=12?'disabled':''} aria-label="Mes siguiente">›</button></div>
+  <div class="stats">
+    <div class="stat"><div class="l">Ingreso neto</div><div class="v">${fmt(c.neto)}</div></div>
+    <div class="stat"><div class="l">Gastos</div><div class="v">${fmt(c.gastos)}</div></div>
+    <div class="stat"><div class="l">Balance</div><div class="v ${cls(c.balance)}">${fmt(c.balance)}</div></div>
+  </div>
+  <h2>Ingresos</h2><div class="card">${ing.conceptos.map(filaC).join('')}
+    <div class="fila tot calc"><span>Total ingresos brutos</span><b>${fmt(c.bruto)}</b></div></div>
+  <h2>Deducciones</h2><div class="card">
+    <div class="fila calc"><span>Impuesto ${+(d.ajustes.tasa5*100).toFixed(2)}% del salario</span><b>${fmt(c.imp5)}</b></div>
+    <div class="fila calc"><span>Impuesto ${+(d.ajustes.tasa3*100).toFixed(2)}% sobre lo que pase de ${fmt(d.ajustes.umbral)}</span><b>${fmt(c.imp3)}</b></div>
+    ${ded.conceptos.map(filaC).join('')}
+    <div class="fila tot calc"><span>Total deducciones</span><b>${fmt(c.deducciones)}</b></div>
+    <div class="fila calc"><span>Salario después de impuestos</span><b>${fmt(c.salario_neto)}</b></div>
+    <div class="fila fin calc"><span>Ingreso neto disponible</span><b>${fmt(c.neto)}</b></div></div>`;
+  let g='';
+  for(const s of gastos){
+    if(s.grupo!==g){g=s.grupo;h+=`<div class="grupo">${esc(g==='Servicios'?'Servicios':g==='Alimentos'?'Alimentos':'Otros gastos')}</div>`}
+    const pct=c.neto>0?s.total/c.neto*100:0;
+    const con=s.conceptos.filter(x=>x.total||x.n);
+    h+=`<details data-s="${s.id}" ${S.open.has(s.id)?'open':''}><summary><span class="t">${esc(s.nombre)}<small>${s.total?pct.toFixed(1)+'% del ingreso':'Sin gastos'}</small></span><b>${s.total?fmt(s.total):'–'}</b></summary>
+      ${s.total?`<div class="barra"><i style="width:${Math.min(100,pct*2)}%"></i></div>`:''}
+      ${con.length?con.map(filaC).join(''):'<div class="vacio">Nada anotado en esta sección.</div>'}
+      <button class="mas" data-add="${s.id}">+ Anotar en ${esc(s.nombre)}</button></details>`;
+  }
+  h+=`<h2>Resumen del mes</h2><div class="card">
+    <div class="fila calc"><span>Ingreso neto</span><b>${fmt(c.neto)}</b></div>
+    <div class="fila calc"><span>Total gastos</span><b>${fmt(c.gastos)}</b></div>
+    <div class="fila fin calc"><span>Balance del mes</span><b>${fmt(c.balance)}</b></div></div>`;
+  return h;
+}
+
+/* ---------- año ---------- */
+async function vAnual(){
+  const d=await api('/api/anual'),k=d.meses_cerrados,cl=i=>i>=k?' off':'';
+  const fila=(nombre,vals,extra='',noTotal)=>{
+    const tot=vals.reduce((a,b)=>a+b,0),cerr=vals.slice(0,k).reduce((a,b)=>a+b,0);
+    return `<td>${nombre}</td>${vals.map((v,i)=>`<td class="${cl(i)}${Math.abs(v)<.5?' z':''}">${fmt0(v)}</td>`).join('')}<td><b>${fmt0(tot)}</b></td><td>${k?fmt0(cerr/k):'–'}</td>`;
+  };
+  const neto=d.calc.map(x=>x.neto),ded=d.calc.map(x=>x.deducciones),gas=d.calc.map(x=>x.gastos),bal=d.calc.map(x=>x.balance);
+  let t=`<h1>Resumen anual</h1><div class="tabla"><table><thead><tr><th>Concepto</th>${d.meses.map((m,i)=>`<th class="${cl(i).trim()}">${ABR[i]}</th>`).join('')}<th>Total</th><th>Prom/mes</th></tr></thead><tbody>`;
+  t+=`<tr class="res">${fila('Ingreso neto',neto)}</tr><tr class="res">${fila('Deducciones',ded)}</tr><tr class="res">${fila('Gastos',gas)}</tr><tr class="res">${fila('Balance',bal)}</tr>`;
+  d.secciones.forEach((s,idx)=>{
+    if(!s.filas.length)return;
+    const op=S.openA.has(idx);
+    t+=`<tr class="sec" data-a="${idx}">${fila((op?'▾ ':'▸ ')+esc(s.tipo==='retencion'?'Retención extra':s.nombre),s.sub)}</tr>`;
+    if(op)for(const f of s.filas)t+=`<tr class="sub">${fila(esc(f.nombre),f.vals)}</tr>`;
+  });
+  t+='</tbody></table></div><p class="nota">Toca una sección para ver sus conceptos. Los meses en gris todavía no están cerrados; el promedio usa solo los meses cerrados.</p>';
+  return t;
+}
+
+/* ---------- ajustes ---------- */
+function vAjustes(){
+  const a=S.est.ajustes;
+  return `<h1>Ajustes</h1>
+  <h2>Meses cerrados</h2>
+  <div class="card ajus">
+    <div class="row"><label for="aK">Meses cerrados<small>los q ya terminaron; se usan para el gasto promedio</small></label><input id="aK" inputmode="numeric" value="${a.meses_cerrados}"></div>
+    <div class="pad"><button class="btn p" id="aGuardarK" style="width:100%">Guardar</button></div>
+  </div>
+  <h2>Impuestos</h2>
+  <div class="card ajus">
+    <div class="row"><label for="aT5">Impuesto sobre el salario (%)</label><input id="aT5" inputmode="decimal" value="${+(a.tasa5*100).toFixed(2)}"></div>
+    <div class="row"><label for="aT3">Impuesto adicional (%)<small>se aplica a lo que pase del tope, a cada salario</small></label><input id="aT3" inputmode="decimal" value="${+(a.tasa3*100).toFixed(2)}"></div>
+    <div class="row"><label for="aU">Tope del impuesto adicional (CUP)</label><input id="aU" inputmode="decimal" value="${a.umbral}"></div>
+    <div class="pad"><button class="btn p" id="aGuardarI" style="width:100%">Guardar impuestos</button></div>
+  </div>
+  <p class="nota">No toques los impuestos, solo cambian si cambia la ley.</p>
+  <h2>Copia de seguridad</h2>
+  <div class="card ajus"><div class="pad">
+    <button class="btn p" id="aCopia" style="width:100%">Hacer copia ahora</button>
+    <button class="btn" id="aVerCopias" style="width:100%;margin-top:8px">Restaurar una copia</button>
+    <div id="aLista"></div>
+  </div></div>
+  <p class="nota">La copia se guarda en tu teléfono (llega en la siguiente entrega). Al restaurar, antes se guarda lo q tienes ahora.</p>
+  <h2>Excel</h2>
+  <div class="card ajus"><div class="pad">
+    <button class="btn p" id="aExcel" style="width:100%">Crear Excel</button>
+    <div id="aExcelRes"></div>
+  </div></div>
+  <p class="nota">El Excel (portada, un mes por hoja y resumen anual) se guarda en tu teléfono.</p>
+  <h2>Otras opciones</h2>
+  <div class="card ajus"><div class="pad">
+    <button class="btn" style="margin-top:0" onclick="alert('Llega en la siguiente entrega')">Copia en un archivo (.json)</button>
+    <label class="btn" style="display:block;text-align:center;margin-top:8px;color:var(--tx);font-size:16px">Restaurar desde un archivo (.json)<input id="aRest" type="file" accept=".json,application/json" hidden></label>
+    <button class="btn" onclick="alert('Llega en la siguiente entrega')">Exportar movimientos (.csv)</button>
+  </div></div>`;
+}
+
+/* ---------- hoja para anotar ---------- */
+const H={id:null,mes:1,cid:0,sec:0};
+const planos=()=>{const r=[];for(const s of S.est.secciones)for(const c of s.conceptos)r.push({id:c.id,nombre:c.nombre,sec:s.nombre,secId:s.id,tipo:s.tipo});return r};
+const nomC=id=>{const c=planos().find(x=>x.id===id);return c?c.nombre:''};
+
+async function abrirHoja(o){
+  o=o||{};
+  const r=ruta();
+  H.id=null;H.mes=o.mes||(r.v==='mes'?S.mesVer:new Date().getMonth()+1);H.cid=o.cid||0;H.sec=o.sec||0;
+  $('#hMes').innerHTML=S.est.meses.map((m,i)=>`<option value="${i+1}" ${i+1===H.mes?'selected':''}>${m}</option>`).join('');
+  limpiarForm();
+  $('#hBuscar').value=H.cid?nomC(H.cid):'';
+  $('#sheet').hidden=false;document.body.classList.add('modal');
+  pintaOpc();await pintaLista();
+  setTimeout(()=>(H.cid?$('#hImp'):$('#hBuscar')).focus(),60);
+}
+function cerrarHoja(){$('#sheet').hidden=true;document.body.classList.remove('modal')}
+function limpiarForm(){
+  H.id=null;$('#hImp').value='';$('#hNota').value='';$('#hFecha').value=hoyISO();
+  $('#hTitulo').textContent='Anotar';$('#hBorrar').hidden=true;$('#hNuevo').hidden=true;
+  $('#hGuardar').textContent='Guardar';$('#hOtro').hidden=false;
+}
+function pintaOpc(){
+  const q=norm($('#hBuscar').value),box=$('#hOpc'),todos=planos();
+  if(H.cid&&norm(nomC(H.cid))===q){box.innerHTML='';return}
+  let lista;
+  if(!q){lista=H.sec?todos.filter(x=>x.secId===H.sec):[]}
+  else lista=todos.filter(x=>norm(x.nombre).includes(q)||norm(x.sec).includes(q));
+  let h=lista.slice(0,12).map(x=>`<button class="opc" data-id="${x.id}"><span>${esc(x.nombre)}</span><small>${esc(x.sec)}</small></button>`).join('');
+  if(q.length>=2&&!todos.some(x=>norm(x.nombre)===q)){
+    const gs=S.est.secciones.filter(s=>s.tipo==='gasto');
+    const pre=H.sec&&gs.some(s=>s.id===H.sec)?H.sec:0;
+    h+=`<div class="crear"><span>No existe «${esc($('#hBuscar').value.trim())}». Crear en:</span>
+      <select id="cSec">${gs.map(s=>`<option value="${s.id}" ${s.id===pre?'selected':''}>${esc(s.nombre)}</option>`).join('')}</select>
+      <button class="btn p" id="cBtn">Crear concepto</button></div>`;
+  }
+  box.innerHTML=h;
+}
+async function pintaLista(){
+  const box=$('#hLista');
+  if(!H.cid){box.innerHTML='';return}
+  const d=await api('/api/mes/'+H.mes);
+  const ms=d.movs.filter(m=>m.concepto_id===H.cid);
+  if(!ms.length){box.innerHTML='';return}
+  const tot=ms.reduce((a,m)=>a+m.importe,0);
+  box.innerHTML=`<div class="movs"><div class="t">Ya anotado en ${esc(d.nombre)}: ${fmt(tot)} CUP</div>`+
+    ms.map(m=>`<button class="mv${m.id===H.id?' ed':''}" data-mv="${m.id}"><span>${esc(m.nota||'Sin nota')}<small>${esc(m.fecha||'Sin fecha')}</small></span><b>${fmt(m.importe)}</b></button>`).join('')+'</div>';
+  box._movs=ms;
+}
+async function guardar(otro){
+  const imp=parseFloat(String($('#hImp').value).replace(',','.'));
+  if(!H.cid)return toast('Elige un concepto');
+  if(!imp)return toast('Escribe el importe');
+  const body={mes:+$('#hMes').value,concepto_id:H.cid,importe:imp,nota:$('#hNota').value,fecha:$('#hFecha').value};
+  try{if(H.id)await send('/api/mov/'+H.id,'PUT',body);else await send('/api/mov','POST',body)}catch(e){return toast(e.message)}
+  toast('Guardado');
+  if(otro&&!H.id){H.mes=body.mes;H.cid=0;$('#hBuscar').value='';limpiarForm();pintaOpc();await pintaLista();$('#hBuscar').focus()}
+  else cerrarHoja();
+  render();
+}
+async function borrar(){
+  if(!H.id||!confirm('¿Eliminar este movimiento?'))return;
+  try{await api('/api/mov/'+H.id,{method:'DELETE'})}catch(e){return toast(e.message)}
+  toast('Eliminado');cerrarHoja();render();
+}
+
+$('#hBuscar').addEventListener('input',()=>{H.cid=0;pintaOpc();$('#hLista').innerHTML=''});
+$('#hBuscar').addEventListener('focus',pintaOpc);
+$('#hMes').addEventListener('change',async()=>{H.mes=+$('#hMes').value;limpiarForm();await pintaLista()});
+$('#hOpc').addEventListener('click',async e=>{
+  const o=e.target.closest('.opc');
+  if(o){H.cid=+o.dataset.id;$('#hBuscar').value=nomC(H.cid);pintaOpc();await pintaLista();$('#hImp').focus();return}
+  if(e.target.id==='cBtn'){
+    const nombre=$('#hBuscar').value.trim();
+    try{
+      const r=await send('/api/concepto','POST',{nombre,seccion_id:+$('#cSec').value});
+      S.est=await api('/api/estructura');H.cid=r.id;$('#hBuscar').value=nombre;
+      toast('Concepto creado');pintaOpc();await pintaLista();$('#hImp').focus();
+    }catch(err){toast(err.message)}
+  }
+});
+$('#hLista').addEventListener('click',e=>{
+  const b=e.target.closest('.mv');if(!b)return;
+  const m=$('#hLista')._movs.find(x=>x.id===+b.dataset.mv);if(!m)return;
+  H.id=m.id;$('#hImp').value=m.importe;$('#hNota').value=m.nota||'';$('#hFecha').value=m.fecha||'';
+  $('#hTitulo').textContent='Editar movimiento';$('#hBorrar').hidden=false;$('#hNuevo').hidden=false;
+  $('#hGuardar').textContent='Guardar cambios';$('#hOtro').hidden=true;pintaLista();
+});
+$('#hNuevo').onclick=()=>{limpiarForm();pintaLista()};
+$('#hGuardar').onclick=()=>guardar(false);
+$('#hOtro').onclick=()=>guardar(true);
+$('#hBorrar').onclick=borrar;
+$('#hCerrar').onclick=cerrarHoja;
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')cerrarHoja()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)cerrarHoja()});
+$('#fab').onclick=()=>abrirHoja();
+
+/* ---------- clics en las vistas ---------- */
+const V=$('#vista');
+V.addEventListener('click',async e=>{
+  const t=e.target;let b;
+  if((b=t.closest('[data-mes]')))location.hash='#/mes/'+b.dataset.mes;
+  else if((b=t.closest('[data-m]'))){location.hash='#/mes/'+(S.mesVer+(+b.dataset.m))}
+  else if((b=t.closest('[data-c]')))abrirHoja({cid:+b.dataset.c,mes:S.mesVer});
+  else if((b=t.closest('[data-add]')))abrirHoja({sec:+b.dataset.add,mes:S.mesVer});
+  else if((b=t.closest('[data-a]'))){const i=+b.dataset.a;S.openA.has(i)?S.openA.delete(i):S.openA.add(i);render()}
+  else if((b=t.closest('[data-k]'))){
+    const k=Math.max(0,Math.min(12,(S.est.ajustes.meses_cerrados||0)+(+b.dataset.k)));
+    try{await send('/api/ajustes','PUT',{meses_cerrados:k});S.est.ajustes.meses_cerrados=k;render()}catch(err){toast(err.message)}
+  }
+  else if(t.id==='aGuardarI'||t.id==='aGuardarK'){
+    const p=id=>parseFloat(String($(id).value).replace(',','.'));
+    const cuerpo=t.id==='aGuardarI'?{tasa5:p('#aT5')/100,tasa3:p('#aT3')/100,umbral:p('#aU')}:{meses_cerrados:p('#aK')};
+    try{
+      await send('/api/ajustes','PUT',cuerpo);
+      S.est=await api('/api/estructura');toast(t.id==='aGuardarI'?'Impuestos guardados':'Guardado');render();
+    }catch(err){toast(err.message)}
+  }
+  else if(t.id==='iDinG'){
+    try{
+      await send('/api/dinero_inicio','PUT',{mes:+t.dataset.mesd,importe:String($('#iDin').value).replace(',','.')});
+      toast('Guardado');render();
+    }catch(err){toast(err.message)}
+  }
+  else if(t.id==='aCopia'){
+    try{const r=await send('/api/copia','POST',{});toast('Copia guardada en '+r.carpeta)}catch(err){toast(err.message)}
+  }
+  else if(t.id==='aVerCopias'){
+    try{
+      const r=await api('/api/copias');
+      $('#aLista').innerHTML=r.bd.length?'<div style="margin-top:10px">'+r.bd.map(c=>`<button class="btn" style="width:100%;margin-top:6px;text-align:left" data-rc="${esc(c.tipo)}|${esc(c.nombre)}"><b>${esc(c.etiqueta)}</b> · ${esc(c.fecha)}<small style="display:block;color:var(--mu)">${c.kb} KB</small></button>`).join('')+'</div>':'<p class="nota">Todavía no hay copias.</p>';
+    }catch(err){toast(err.message)}
+  }
+  else if((b=t.closest('[data-rc]'))){
+    const [tipo,nombre]=b.dataset.rc.split('|');
+    if(!confirm('Vas a volver a la copia '+b.textContent.trim().split('KB')[0]+'. Antes se guarda lo q tienes ahora. ¿Seguir?'))return;
+    try{
+      await send('/api/restaurar_copia','POST',{tipo,nombre});
+      S.est=await api('/api/estructura');toast('Copia restaurada');location.hash='#/inicio';render();
+    }catch(err){toast(err.message)}
+  }
+  else if(t.id==='aExcel'){
+    t.disabled=true;
+    try{
+      const r=await send('/api/excel','POST',{});
+      $('#aExcelRes').innerHTML=`<a class="btn" href="/api/descargar/excel/${encodeURIComponent(r.nombre)}" download>Descargar ${esc(r.nombre)}</a>`;
+      toast('Excel guardado en '+r.carpeta);
+    }catch(err){toast(err.message)}
+    t.disabled=false;
+  }
+});
+V.addEventListener('toggle',e=>{
+  const d=e.target;if(d.tagName!=='DETAILS'||!d.dataset.s)return;
+  const id=+d.dataset.s;d.open?S.open.add(id):S.open.delete(id);
+},true);
+V.addEventListener('change',async e=>{
+  if(e.target.id!=='aRest')return;
+  const f=e.target.files[0];if(!f)return;
+  if(!confirm('Esto reemplaza todos los datos de la app con los del respaldo. ¿Seguir?'))return;
+  try{
+    await api('/api/restaurar',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()});
+    S.est=await api('/api/estructura');toast('Respaldo restaurado');location.hash='#/inicio';render();
+  }catch(err){toast(err.message)}
+});
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+render();
+</script>
+<script>
+/* ---------- ayuda ---------- */
+(function(){
+  var ov=document.getElementById('ayuda'),inp=document.getElementById('ayBuscar'),cu=document.getElementById('ayCuerpo');
+  var det=cu.querySelectorAll('details');
+  function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
+  function filtrar(){
+    var q=norm(inp.value.trim()),n=0,ultimo=null;
+    det.forEach(function(d){
+      var ok=!q||norm(d.dataset.t+' '+d.textContent).indexOf(q)>-1;
+      d.style.display=ok?'':'none';
+      d.open=false;
+      if(ok){n++;ultimo=d}
+    });
+    if(q&&n===1)ultimo.open=true;
+    document.getElementById('ayVac').style.display=n?'none':'block';
+  }
+  function abrir(){inp.value='';filtrar();ov.hidden=false;document.body.classList.add('modal');cu.scrollTop=0}
+  function cerrar(){ov.hidden=true;document.body.classList.remove('modal')}
+  det.forEach(function(d){
+    d.addEventListener('toggle',function(){
+      if(!d.open)return;
+      det.forEach(function(o){if(o!==d)o.open=false});
+      requestAnimationFrame(function(){
+        cu.scrollTo({top:cu.scrollTop+d.getBoundingClientRect().top-cu.getBoundingClientRect().top-4,behavior:'smooth'});
+      });
+    });
+  });
+  inp.addEventListener('input',filtrar);
+  document.getElementById('nAyuda').onclick=abrir;
+  document.getElementById('ayCerrar').onclick=cerrar;
+  ov.addEventListener('click',function(e){if(e.target===ov)cerrar()});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='F1'){e.preventDefault();abrir()}
+    else if(e.key==='Escape'&&!ov.hidden)cerrar();
+  });
+})();
+</script>
+</body>
+</html>
