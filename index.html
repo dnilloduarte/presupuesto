@@ -152,6 +152,12 @@ a.btn{display:block;text-align:center;text-decoration:none;color:inherit;margin-
 .paso>*{min-width:0}
 .paso input{width:auto;flex:1 1 80px;max-width:130px}
 .paso .btn,.paso button.btn{width:auto;flex-shrink:0;padding:10px 14px;min-height:40px;white-space:nowrap}
+/* filas de ajustes: si no caben en una línea, bajan a la siguiente */
+.paso{flex-wrap:wrap}
+.paso>span{flex:1 1 130px;min-width:0}
+.paso>div{flex:0 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
+.paso input{width:120px;max-width:100%;min-width:0;flex:0 1 120px}
+.paso button.ok{flex:0 0 auto}
 </style>
 </head>
 <body>
