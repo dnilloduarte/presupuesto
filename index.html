@@ -145,6 +145,13 @@ a.btn{display:block;text-align:center;text-decoration:none;color:inherit;margin-
 .ay .vac{display:none;text-align:center;color:var(--mu);padding:22px 8px;font-size:14px}
 .ay .pie{padding:8px 16px calc(10px + env(safe-area-inset-bottom,0));border-top:1px solid var(--ln);font-size:12px;color:var(--mu);text-align:center}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* ajustes para teléfonos: que nada se salga de la pantalla */
+.stat{min-width:0;padding:10px 8px}
+.stat .v{font-size:clamp(12px,3.9vw,16px);overflow-wrap:anywhere}
+.paso{gap:8px;min-width:0}
+.paso>*{min-width:0}
+.paso input{width:auto;flex:1 1 80px;max-width:130px}
+.paso .btn,.paso button.btn{width:auto;flex-shrink:0;padding:10px 14px;min-height:40px;white-space:nowrap}
 </style>
 </head>
 <body>
